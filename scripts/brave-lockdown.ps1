@@ -12,6 +12,13 @@
     BrowserAddPersonEnabled     0 = no new profiles (they would start unprotected); skip with -AllowNewProfiles
     DownloadRestrictions        1 = always block dangerous file types (only with -BlockDangerousDownloads)
 
+  Brave extras a shared practice PC does not need (skip all with -KeepBraveExtras):
+    BraveAIChatEnabled 0 (Leo: its chat history shows in the side panel even while locked),
+    BraveLocalAIEnabled 0, BraveRewardsDisabled 1, BraveWalletDisabled 1, BraveVPNDisabled 1,
+    BraveNewsDisabled 1, BraveTalkDisabled 1, BravePlaylistEnabled 0, EmailAliasesEnabled 0,
+    BraveWaybackMachineEnabled 0, BraveWebDiscoveryEnabled 0, BraveP3AEnabled 0,
+    BraveStatsPingEnabled 0. Kept: Shields, Sync, Speedreader, privacy tuning (Psst).
+
   Ownership: every value this script writes is recorded with its previous state under
   -StateRoot (HKLM, admins only). A setting that is already as strict or stricter is left
   alone and not recorded. -Undo restores exactly what was recorded, leaves values that were
@@ -41,6 +48,7 @@ param(
   [ValidatePattern('^[a-p]{32}$')] [string]$ExtensionId,
   [Parameter(ParameterSetName = 'Apply')] [switch]$BlockDangerousDownloads,
   [Parameter(ParameterSetName = 'Apply')] [switch]$AllowNewProfiles,
+  [Parameter(ParameterSetName = 'Apply')] [switch]$KeepBraveExtras,
   [switch]$DryRun,
   # Tests point these at scratch HKCU keys; production uses the machine-wide keys.
   [string]$RegistryRoot = 'HKLM:\SOFTWARE\Policies\BraveSoftware\Brave',
@@ -60,6 +68,13 @@ $Policies = [ordered]@{
   BrowserAddPersonEnabled    = @{ Want = 0; Rank = @{ 1 = 0; 0 = 1 } }
   # 4 (malicious) and 1 (dangerous types) cover different threats: an existing 4 is kept.
   DownloadRestrictions       = @{ Want = 1; Rank = @{ 0 = 0; 4 = 2; 1 = 2; 2 = 3; 3 = 4 } }
+}
+# Brave extras: on/off switches. "...Disabled" wants 1, "...Enabled" wants 0.
+$Extras = @('BraveAIChatEnabled', 'BraveLocalAIEnabled', 'BraveRewardsDisabled', 'BraveWalletDisabled', 'BraveVPNDisabled',
+  'BraveNewsDisabled', 'BraveTalkDisabled', 'BravePlaylistEnabled', 'EmailAliasesEnabled', 'BraveWaybackMachineEnabled',
+  'BraveWebDiscoveryEnabled', 'BraveP3AEnabled', 'BraveStatsPingEnabled')
+foreach ($n in $Extras) {
+  $Policies[$n] = if ($n -like '*Disabled') { @{ Want = 1; Rank = @{ 0 = 0; 1 = 1 } } } else { @{ Want = 0; Rank = @{ 1 = 0; 0 = 1 } } }
 }
 
 function Write-Step([string]$Text) { if ($DryRun) { Write-Host "[dry-run] $Text" } else { Write-Host $Text } }
@@ -183,6 +198,7 @@ if ($Apply) {
   foreach ($n in 'DeveloperToolsAvailability', 'IncognitoModeAvailability', 'TorDisabled', 'BrowserGuestModeEnabled') { Set-Policy $n }
   if ($AllowNewProfiles) { Restore-Policy 'BrowserAddPersonEnabled' } else { Set-Policy 'BrowserAddPersonEnabled' }
   if ($BlockDangerousDownloads) { Set-Policy 'DownloadRestrictions' } else { Restore-Policy 'DownloadRestrictions' }
+  foreach ($n in $Extras) { if ($KeepBraveExtras) { Restore-Policy $n } else { Set-Policy $n } }
   if ($ExtensionId) {
     $value = "$ExtensionId;$UpdateUrl"
     $entries = Get-ForceEntries

@@ -29,7 +29,7 @@ account. A deterrent against normal users, not encryption: see "Limits".
 - The profile folder is readable by the shared Windows account. Data at rest is not encrypted by this extension.
 - Bookmarks bar and address-bar suggestions stay visible while locked; Brave's new tab page can flash for a moment at startup.
 - Other extensions' toolbar popups (e.g. a password manager) are not covered: give them their own PIN.
-- Native side panels (Leo AI chat history, reading list) are not covered: disable Leo by policy where chats may be sensitive (`BraveAIChatEnabled=0`).
+- Native side panels (reading list, bookmarks) are not covered. Leo AI, whose chat history would show there, is switched off by the policy script along with the other Brave extras (Rewards, Wallet, VPN, News, Talk, Playlist, email aliases, Wayback prompts, Web Discovery, usage analytics); `-KeepBraveExtras` leaves them alone.
 - Downloads that bypass Chromium's download manager (Save Page As, saving an edited PDF from the viewer) may not be stopped; `DownloadRestrictions` does not cover them either. For a hard block use OS-level controls.
 - A page with a "Leave site?" dialog keeps its cover but stays loaded until the dialog is answered.
 - Unlock returns each tab to its page within one browser session. After a restart while locked, tabs open as new tab pages: no addresses are written to disk.

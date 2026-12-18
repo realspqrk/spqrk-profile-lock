@@ -7,7 +7,8 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 ## Install
 1. Close Brave completely (all windows, tray icon).
 2. `.\brave-lockdown.ps1 -Apply -ExtensionId <ID> -DryRun` → check the plan.
-3. `.\brave-lockdown.ps1 -Apply -ExtensionId <ID> [-BlockDangerousDownloads] [-AllowNewProfiles]`
+3. `.\brave-lockdown.ps1 -Apply -ExtensionId <ID> [-BlockDangerousDownloads] [-AllowNewProfiles] [-KeepBraveExtras]`
+   Default also switches off the Brave extras a practice PC does not need: Leo AI (+ local AI), Rewards, Wallet, VPN, News, Talk, Playlist, email aliases, Wayback prompts, Web Discovery, P3A and stats ping. Shields, Sync, Speedreader stay. These apply machine-wide, to every profile, including the owner's.
 4. Start Brave. Verify: `brave://policy` lists the values (status OK); `brave://extensions` shows Profile Lock "installed by your administrator", no Remove.
 5. In **every** profile: toolbar icon → Einstellungen. Set per profile:
    - Owner profile (sensitive): Profil-PIN (owner), lock on, name, idle 5 min; downloads blocked + temporary window allowed (10 min); Admin-PIN (admin's).
@@ -28,4 +29,3 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 - A self-hosted CRX cannot be force-installed on a non-domain-joined PC; the store is the only route.
 - The script records every value it writes, with the value before, under `HKLM:\SOFTWARE\SPQRK\ProfileLock\Lockdown`. Stricter existing values (e.g. `DownloadRestrictions=3`) are kept and not recorded. Undo restores only what it recorded and leaves changed values alone (warning). Re-running `-Apply` without a switch gives back what that switch had set.
 - Changing the extension ID (e.g. a re-published listing): `-Undo` first, then `-Apply -ExtensionId <new>`; the script refuses otherwise.
-- Optional, where Leo chats may hold sensitive content: set `BraveAIChatEnabled=0` by hand (not managed by the script).

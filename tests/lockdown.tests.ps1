@@ -21,6 +21,8 @@ try {
   New-ItemProperty $root -Name 'DownloadRestrictions' -Value 3 -PropertyType DWord | Out-Null
   # A weaker existing value is overridden and restored on undo.
   New-ItemProperty $root -Name 'BrowserGuestModeEnabled' -Value 1 -PropertyType DWord | Out-Null
+  # An extra that another admin already switched off stays theirs.
+  New-ItemProperty $root -Name 'BraveWalletDisabled' -Value 1 -PropertyType DWord | Out-Null
 
   Run -Apply -ExtensionId $id -DryRun
   Check 'dry run writes nothing' ($null -eq (Val 'IncognitoModeAvailability') -and -not (Test-Path $state))
@@ -32,6 +34,9 @@ try {
   Check 'apply sets BrowserAddPersonEnabled=0' ((Val 'BrowserAddPersonEnabled') -eq 0)
   Check 'apply keeps stricter DeveloperToolsAvailability=2' ((Val 'DeveloperToolsAvailability') -eq 2)
   Check 'apply keeps stricter DownloadRestrictions=3' ((Val 'DownloadRestrictions') -eq 3)
+  Check 'apply turns Leo off (BraveAIChatEnabled=0)' ((Val 'BraveAIChatEnabled') -eq 0)
+  Check 'apply turns Rewards off (BraveRewardsDisabled=1)' ((Val 'BraveRewardsDisabled') -eq 1)
+  Check 'apply turns analytics off (BraveP3AEnabled=0, BraveStatsPingEnabled=0)' ((Val 'BraveP3AEnabled') -eq 0 -and (Val 'BraveStatsPingEnabled') -eq 0)
   $fl = Get-ItemProperty "$root\ExtensionInstallForcelist"
   Check 'forcelist keeps the existing entry at 1' ($fl.'1' -eq $other)
   Check 'forcelist adds ours at 2' ($fl.'2' -eq "$id;https://clients2.google.com/service/update2/crx")
@@ -42,11 +47,16 @@ try {
 
   Run -Apply -ExtensionId $id -AllowNewProfiles
   Check 'reapply with -AllowNewProfiles gives BrowserAddPersonEnabled back' ($null -eq (Val 'BrowserAddPersonEnabled'))
+  Run -Apply -ExtensionId $id -AllowNewProfiles -KeepBraveExtras
+  Check 'reapply with -KeepBraveExtras gives the extras back' ($null -eq (Val 'BraveAIChatEnabled') -and $null -eq (Val 'BraveNewsDisabled'))
+  Check '-KeepBraveExtras keeps an extra it never owned' ((Val 'BraveWalletDisabled') -eq 1)
+  Run -Apply -ExtensionId $id -AllowNewProfiles
   Check 'reapply without -BlockDangerousDownloads keeps a value it never owned' ((Val 'DownloadRestrictions') -eq 3)
 
   New-ItemProperty $root -Name 'TorDisabled' -Value 0 -PropertyType DWord -Force | Out-Null  # someone else changed it
   Run -Undo
-  Check 'undo removes what it added' ($null -eq (Val 'IncognitoModeAvailability'))
+  Check 'undo removes what it added' ($null -eq (Val 'IncognitoModeAvailability') -and $null -eq (Val 'BraveAIChatEnabled') -and $null -eq (Val 'BraveRewardsDisabled'))
+  Check 'undo keeps an extra it never owned' ((Val 'BraveWalletDisabled') -eq 1)
   Check 'undo restores the previous value' ((Val 'BrowserGuestModeEnabled') -eq 1)
   Check 'undo leaves values it never owned' ((Val 'DeveloperToolsAvailability') -eq 2 -and (Val 'DownloadRestrictions') -eq 3)
   Check 'undo leaves drifted values alone' ((Val 'TorDisabled') -eq 0)
