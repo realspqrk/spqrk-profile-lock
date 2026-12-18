@@ -468,7 +468,7 @@ async function setupFlow() {
   await sleep(1500);
   check('locked setup link: back on the settings page after the PIN', (await b.urlOf(link)).startsWith(ext('pages/options.html')), await b.urlOf(link));
   const pend = await b.eval(link, `(async()=>{document.getElementById('gatePin').value='908172';document.getElementById('gateForm').requestSubmit();await new Promise(r=>setTimeout(r,1500));return document.getElementById('setupMsg').textContent})()`);
-  check('locked setup link: the setup is still pending after both PINs', /Warte auf die Vorlage „Nirgends“/.test(pend), pend);
+  check('locked setup link: the setup is still pending after both PINs', /Warten auf die Vorlage „Nirgends“/.test(pend), pend);
   // Applying something else by hand cancels the waiting link: a late template must not overwrite it.
   await importFile(link, JSON.stringify({ format: 'spqrk-profile-lock-setup', profile: { label: 'Chosen' } }), 'chosen.json');
   r = await applyPick(link, 'f:0');

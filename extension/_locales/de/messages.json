@@ -392,7 +392,7 @@
     "message": "Einrichtung"
   },
   "cardSetupDesc": {
-    "message": "Übernimmt alle Einstellungen und PINs dieses Brave-Profils auf einmal: aus einer Vorlage der Verwaltung (Einrichtungs-Skript) oder aus einer Datei. Wirkt sofort, ohne Speichern. Exportierte Dateien enthalten die PINs nur als Hash; trotzdem vertraulich behandeln."
+    "message": "Übernimmt alle Einstellungen und PINs dieses Brave-Profils auf einmal: aus einer Vorlage der Verwaltung (Einrichtungs-Skript) oder aus einer Datei. Wirkt sofort, ohne Speichern. Exportierte Dateien enthalten die PINs nicht im Klartext; trotzdem vertraulich behandeln."
   },
   "setupFromAdmin": {
     "message": "$NAME$ (Vorlage der Verwaltung)",
@@ -529,7 +529,7 @@
     }
   },
   "setupWaiting": {
-    "message": "Warte auf die Vorlage „$NAME$“ der Verwaltung …",
+    "message": "Warten auf die Vorlage „$NAME$“ der Verwaltung …",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -538,7 +538,7 @@
     }
   },
   "errSetupMissing": {
-    "message": "Die Vorlage „$NAME$“ ist nicht angekommen. In brave://policy „Richtlinien neu laden“, dann im Einrichtungs-Skript das Öffnen dieses Profils mit -Only wiederholen.",
+    "message": "Die Vorlage „$NAME$“ ist nicht angekommen. In brave://policy „Richtlinien neu laden“ wählen, dann im Einrichtungs-Skript das Öffnen dieses Profils mit -Only wiederholen.",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -578,10 +578,10 @@
     }
   },
   "errSetupEmpty": {
-    "message": "Die Datei enthält keine Profile."
+    "message": "Die Datei enthält keine Vorlagen."
   },
   "errSetupName": {
-    "message": "Ein Profil in der Datei hat keinen Namen."
+    "message": "Eine Vorlage in der Datei hat keinen Namen."
   },
   "errSetupDuplicate": {
     "message": "Der Name „$NAME$“ kommt in der Datei doppelt vor.",
@@ -686,7 +686,7 @@
     }
   },
   "setupFileLoadedPick": {
-    "message": "$FILE$ geladen. Um es statt der Vorlage oben zu verwenden: erst „Abbrechen“, dann den Eintrag unter „Vorlage wählen“ auswählen und „Übernehmen …“.",
+    "message": "$FILE$ geladen. Um eine Vorlage aus dieser Datei statt der oben gewählten zu verwenden: erst „Abbrechen“, dann in der Auswahlliste die Vorlage für dieses Brave-Profil wählen und „Übernehmen …“.",
     "placeholders": {
       "FILE": {
         "content": "$1",

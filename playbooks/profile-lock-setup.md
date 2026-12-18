@@ -25,8 +25,8 @@ Use when setting up Profile Lock on a practice PC from one setup file (all profi
    `.\profile-lock-setup.ps1 -Install -SetupFile .\praxis.json`
    It sets the browser policies (if the file has `browser`) and stores the setups, PINs as hashes, in the extension's admin policy. Nothing is written if any check fails. It also records which Brave folder each setup is for. From now on **do not change the file or the Brave profiles** until step 6 is done: `-Open` refuses a file, a profile folder or a data folder that differs from what step 3 checked (then run step 3 again).
 4. **Start Brave once** (as the practice user) and check, in any profile:
-   - `brave://extensions`: Profile Lock with the store ID, the expected version, enabled, "installed by your administrator" (the icon may sit in the puzzle-piece menu, not the toolbar).
-   - `brave://policy` → "Reload policies": the "Profile Lock" section lists `profiles` without an error.
+   - `brave://extensions`: Profile Lock with the store ID, the expected version, enabled, marked as installed by the administrator/organisation (the exact German wording depends on the Brave version; the icon may sit in the puzzle-piece menu, not the toolbar).
+   - `brave://policy` → „Richtlinien neu laden“: the "Profile Lock" section lists `profiles` without an error.
    If the extension is missing after a few minutes: check `ExtensionInstallForcelist` in `brave://policy` (store ID right?) and that the PC can reach the Chrome Web Store.
 5. **Open the profiles** (the practice user's normal PowerShell, *not* elevated):
    `.\profile-lock-setup.ps1 -Open -SetupFile .\praxis.json`
@@ -35,7 +35,7 @@ Use when setting up Profile Lock on a practice PC from one setup file (all profi
    - Profile without any PIN yet: the setup applies at once; the card shows "„<name> (Vorlage der Verwaltung)“ übernommen". Exceptions: if settings were saved or reset for that profile while the page waited (in this or another tab), or the setup arrived only after the 60 seconds (e.g. the PC slept), it shows the current settings and asks first, with the reason → **Ersetzen** if the file's setup should win. If the settings change again before you click, it asks again. Unsaved input in that tab is never overwritten by this; the confirmation then says the form is not the saved state.
    - If the page suddenly asks for a PIN while waiting (someone set an admin PIN meanwhile): enter it; the setup continues after that with the confirmation.
    - Profile that already has PINs: if it is locked, first the **current profile PIN** (lock page); then the settings ask for the **current admin PIN** (or the current profile PIN if it has no admin PIN); then the card shows the confirmation → **Ersetzen**. The new PINs from the file apply after that.
-   - "Warte auf die Vorlage …": Brave has not loaded the policy yet; the page keeps checking for up to 60 seconds, then says "nicht angekommen". Then: `brave://policy` → "Reload policies", and repeat that one profile (below).
+   - "Warten auf die Vorlage …": Brave has not loaded the policy yet; the page keeps checking for up to 60 seconds, then says "nicht angekommen". Then: `brave://policy` → „Richtlinien neu laden“, and repeat that one profile (below).
    - An error page instead of the settings: the extension is not (yet) installed or enabled in that profile; see step 4, then repeat that one profile.
    - Repeat one profile: `.\profile-lock-setup.ps1 -Open -SetupFile .\praxis.json -Only 'Empfang'`. `-Only` takes the setup's `name` from the file (case-sensitive), not the Brave profile name; `-Open` prints the names and the exact command at the end.
 7. **Acceptance test**, for each profile this file set up, after closing and reopening Brave, with a harmless test file (e.g. a small PDF) from a site **not** on the list and one from each listed site:
@@ -48,7 +48,7 @@ Use when setting up Profile Lock on a practice PC from one setup file (all profi
    | Lock off | Profile opens without a PIN. |
    | Downloads blocked | Off-list file is cancelled with a Profile Lock notification. Each listed site downloads while unlocked. |
    | Downloads allowed | Off-list file downloads (if Brave itself blocks it, that is the browser policy, e.g. a dangerous file type, not Profile Lock). |
-   | Download window | Popup offers "Downloads <n> min erlauben"; after the expected PIN (profile PIN, or the admin PIN where there is none) it shows the end time; the off-list file now downloads; after "Downloads jetzt sperren" (or the time) it is cancelled again. |
+   | Download window | Popup offers „Downloads 10 min erlauben“ (the number is that profile's window minutes from the plan); after the expected PIN (profile PIN, or the admin PIN where there is none) it shows „Erlaubt bis …“ and „Freigegeben. Die Datei jetzt erneut herunterladen.“; start the off-list file again and it downloads; after "Downloads jetzt sperren" (or the time) it is cancelled again. |
    | Blocked, no window | Popup offers no download window ("Downloads sind in diesem Profil gesperrt …"). |
    | Settings PIN | Admin PIN set: settings open with it, not with the profile PIN. Only a profile PIN: settings open with that. No PIN at all: settings open without a PIN (only sensible for profiles without lock and block). |
 
@@ -90,10 +90,10 @@ Top level: `format` (required), `extensionId` (required unless `-ExtensionId`), 
 `defaults` apply to every profile; a profile's own field wins (`"adminPin": null` removes a default PIN). Applying a setup **replaces** every setting of the profile; missing fields take the defaults above.
 
 ## Change later
-Do not keep the plain-PIN file. For a change, build a new file: export each profile from its settings page ("Gespeicherte Einstellungen exportieren"; PINs only as hashes), put each export's `profile` object into `profiles` with a `name` and `braveProfile`, change what is needed (a new PIN as plain digits). Then steps 2–8; profiles with PINs ask for the current ones before "Ersetzen". A file without `browser` leaves the browser policies as they are. For a single change, the settings page of that profile is simpler.
+Do not keep the plain-PIN file. For a change, build a new file: export each profile from its settings page ("Gespeicherte Einstellungen exportieren"; PINs only as hashes), put each export's `profile` object into `profiles` with a `name` and `braveProfile`, copy `unmanagedProfiles` unchanged, change what is needed (a new PIN as plain digits). Then steps 2–8; profiles with PINs ask for the current ones before "Ersetzen". A file without `browser` leaves the browser policies as they are. For a single change, the settings page of that profile is simpler.
 
 ## Add a profile later
-See `brave-lockdown.md` → "Add a Brave profile later" (new profiles may be blocked, and only that profile is set up). For the script route, the file must name **every** Brave profile of the PC again (rebuilt from exports, see Change later): `-Install` replaces the stored setups of the whole PC.
+See `brave-lockdown.md` → "Add a Brave profile later" (new profiles may be blocked, and only that profile is set up). For the script route, the file must again account for **every** Brave profile of the PC, each as a setup or under `unmanagedProfiles` (setups rebuilt from exports, see Change later): `-Install` replaces the stored setups of the whole PC.
 
 ## Scope
 The default stores the setups for the whole PC (`HKLM`). `-Scope User` stores them for the Windows user who runs the elevated shell (`HKCU`; still elevated, Windows protects `HKCU\Software\Policies`): only when that is the Brave user itself. With a separate admin account use the default (the script refuses `-Scope User` with another user's `-UserDataDir`). `-Scope User` also refuses a `browser` section, because browser policies are machine-wide. Use the same `-Scope` for every command of that setup: `-Install`, `-Open`, `-Status`, `-Clear` (the printed follow-up commands carry it).

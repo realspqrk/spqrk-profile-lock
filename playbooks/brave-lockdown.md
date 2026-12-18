@@ -29,7 +29,7 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
    - `0` without "set by this script": another tool blocks new profiles; ask whoever manages it.
 2. Create the profile in Brave (profile menu → Add). Open it and check `brave://extensions`: Profile Lock installed, enabled (it can take a minute).
 3. If you lifted the block in 1: elevated `.\brave-lockdown.ps1 -NewProfiles Block`, close Brave completely, start it, and check with `-Status` that it shows `0 (set by this script …)` again.
-4. Set up **only the new profile**: in that profile, Profile Lock icon (or the puzzle-piece menu) → Einstellungen, set it as in step 5 above, or import a one-profile setup file there (Einrichtung → "Datei importieren …"). Do not run `profile-lock-setup.ps1 -Install` with a file naming only the new profile: it would replace the stored setups of the whole PC with that one.
+4. Set up **only the new profile**: in that profile, Profile Lock icon (or the puzzle-piece menu) → Einstellungen, set it as in step 5 above, or import a one-profile setup file there (Einrichtung → „Datei importieren …“, then „Übernehmen …“, check the profile menu, „Ersetzen“). Do not run `profile-lock-setup.ps1 -Install` with a file naming only the new profile: it would replace the stored setups of the whole PC with that one.
 5. Close and reopen Brave, then run the acceptance checks for that profile (`profile-lock-setup.md` step 7).
 
 ## Status

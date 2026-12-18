@@ -392,7 +392,7 @@
     "message": "Setup"
   },
   "cardSetupDesc": {
-    "message": "Takes all settings and PINs of this Brave profile at once: from a setup the administration provided (setup script) or from a file. Acts at once, without Save. Exported files hold the PINs only as hashes; still keep them private."
+    "message": "Takes all settings and PINs of this Brave profile at once: from a setup the administration provided (setup script) or from a file. Acts at once, without Save. Exported files do not hold the PINs in plain text; still keep them private."
   },
   "setupFromAdmin": {
     "message": "$NAME$ (administration setup)",
@@ -578,10 +578,10 @@
     }
   },
   "errSetupEmpty": {
-    "message": "The file has no profiles."
+    "message": "The file has no setups."
   },
   "errSetupName": {
-    "message": "A profile in the file has no name."
+    "message": "A setup in the file has no name."
   },
   "errSetupDuplicate": {
     "message": "The name “$NAME$” appears twice in the file.",
@@ -686,7 +686,7 @@
     }
   },
   "setupFileLoadedPick": {
-    "message": "$FILE$ loaded. To use it instead of the setup above: first \"Cancel\", then pick its entry under \"Choose a setup\" and \"Apply …\".",
+    "message": "$FILE$ loaded. To use a setup from this file instead of the one selected above: first “Cancel”, then choose the setup for this Brave profile in the list and “Apply …”.",
     "placeholders": {
       "FILE": {
         "content": "$1",
