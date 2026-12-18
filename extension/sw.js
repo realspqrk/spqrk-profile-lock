@@ -380,6 +380,8 @@ async function status(sender) {
     label: cfg.label,
     lock: { enabled: cfg.lock.enabled, hasPin: !!cfg.lock.pin, idleMin: cfg.lock.idleMin, locked: lockActive(cfg) && !sess.unlocked },
     adminPin: !!cfg.adminPin,
+    // Opaque PIN revisions (a slice of the random salt, never the hash) for stale-save checks.
+    pinRev: { profile: cfg.lock.pin?.salt.slice(0, 8) || '', admin: cfg.adminPin?.salt.slice(0, 8) || '' },
     downloads: { ...cfg.downloads, openUntil: sess.dlUntil > now ? sess.dlUntil : 0 },
     settings: { guard: kind, open: settingsOpenFor(cfg, sender), until: kind ? liveUntil(cfg, sender) : 0 },
     lockoutSecs: { profile: wait('profile'), admin: wait('admin') },
@@ -411,7 +413,11 @@ function saveSettings(p, sender) {
     const mine = liveUntil(cfg, sender);
 
     // Optimistic check: the page sends the saved values its changes started from.
-    const current = { label: cfg.label, lockEnabled: cfg.lock.enabled, idleMin: String(cfg.lock.idleMin), blockDownloads: cfg.downloads.block, windowAllowed: cfg.downloads.windowAllowed, windowMin: String(cfg.downloads.windowMin) };
+    const current = {
+      label: cfg.label, lockEnabled: cfg.lock.enabled, idleMin: String(cfg.lock.idleMin),
+      blockDownloads: cfg.downloads.block, windowAllowed: cfg.downloads.windowAllowed, windowMin: String(cfg.downloads.windowMin),
+      profilePinRev: cfg.lock.pin?.salt.slice(0, 8) || '', adminPinRev: cfg.adminPin?.salt.slice(0, 8) || '',
+    };
     for (const [k, v] of Object.entries(p.expect || {})) if (k in current && current[k] !== v) return { ok: false, error: 'conflict' };
 
     if (typeof p.label === 'string') cfg.label = p.label.trim().slice(0, 40);

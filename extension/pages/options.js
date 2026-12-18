@@ -57,6 +57,7 @@ function applyDraft(d) {
   return any;
 }
 let base = {};
+let pinRev = { profile: '', admin: '' };
 let dirty = false;
 let draft = null; // survives an expired or revoked grant; PIN fields never do
 
@@ -116,6 +117,7 @@ async function render(s) {
   dirty = false;
   setState('clean');
   base = readFields();
+  pinRev = state.pinRev;
   const d = draft;
   draft = null; // consumed once, whatever happens next
   if (d) {
@@ -164,15 +166,20 @@ $('save').onclick = async () => {
   // if another settings tab saved something else in the meantime.
   const now = readFields();
   const patch = { expect: {} };
+  // A switch only means something with the one it depends on: expect those unchanged too.
+  const DEPENDS = { windowAllowed: ['blockDownloads'], windowMin: ['blockDownloads', 'windowAllowed'], lockEnabled: [] };
   for (const id of Object.keys(FIELDS)) {
     if (now[id] === base[id]) continue;
     patch[id] = FIELDS[id] === 'checked' ? now[id] : id === 'label' ? now[id] : Number(now[id]);
     patch.expect[id] = base[id];
+    for (const dep of DEPENDS[id] || []) patch.expect[dep] = base[dep];
   }
-  if (staged.removeProfilePin) { patch.removeProfilePin = true; patch.lockEnabled = false; }
+  if (staged.removeProfilePin) { patch.removeProfilePin = true; patch.lockEnabled = false; patch.expect.lockEnabled = base.lockEnabled; }
   else if ($('profilePin').value) patch.newProfilePin = $('profilePin').value;
   if (staged.removeAdminPin) patch.removeAdminPin = true;
   else if ($('adminPin').value) patch.newAdminPin = $('adminPin').value;
+  if (patch.removeProfilePin || patch.newProfilePin != null || 'lockEnabled' in patch) patch.expect.profilePinRev = pinRev.profile;
+  if (patch.removeAdminPin || patch.newAdminPin != null) patch.expect.adminPinRev = pinRev.admin;
   $('save').disabled = true;
   const r = await send({ type: 'saveSettings', patch }).catch(() => ({ ok: false, error: 'disconnected' })).finally(() => { $('save').disabled = false; });
   for (const id of ['profilePin', 'adminPin']) $(id).removeAttribute('aria-invalid');
@@ -184,7 +191,13 @@ $('save').onclick = async () => {
     return;
   }
   if (r.error === 'settingsLocked') { $('gateMsg').textContent = t('errSettingsLocked'); return render(); }
-  if (r.error === 'conflict') { await render(); say(t('errConflict')); return; }
+  if (r.error === 'conflict') {
+    const hadPin = !!($('profilePin').value || $('adminPin').value);
+    $('profilePin').value = ''; $('adminPin').value = '';
+    await render();
+    say(t('errConflict') + (hadPin ? ' ' + t('pinReenterConflict') : ''));
+    return;
+  }
   say(errText(r.error));
   const field = { pinFormatProfile: 'profilePin', pinFormatAdmin: 'adminPin', needProfilePin: 'profilePin' }[r.error];
   if (field) { $(field).setAttribute('aria-invalid', 'true'); $(field).setAttribute('aria-describedby', 'msg'); $(field).focus(); }

@@ -339,5 +339,8 @@
   },
   "notifyNotStoppedTitle": {
     "message": "Download nicht sicher gestoppt"
+  },
+  "pinReenterConflict": {
+    "message": "Eingegebene PINs wurden verworfen; bitte erneut eingeben."
   }
 }

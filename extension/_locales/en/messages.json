@@ -339,5 +339,8 @@
   },
   "notifyNotStoppedTitle": {
     "message": "Download not stopped for certain"
+  },
+  "pinReenterConflict": {
+    "message": "PINs you entered were discarded; please enter them again."
   }
 }

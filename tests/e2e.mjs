@@ -172,6 +172,17 @@ async function main() {
   await b.eval(optC, `(async()=>{document.getElementById('label').value='Katharina';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
   s = await status(optC);
   check('label-only save keeps the other tab\'s values', s.downloads.windowMin === 15 && s.downloads.block);
+  // Stale PIN action: the profile PIN was re-set in another tab; this tab's PIN change is
+  // refused and its typed PIN cleared (the admin guard is unchanged, so both tabs stay open).
+  const stale = await b.open(ext('pages/options.html'));
+  await sleep(800);
+  await msg(stale, { type: 'openSettings', pin: ADMIN });
+  await b.eval(stale, `window.dispatchEvent(new Event('focus'))`);
+  await sleep(500);
+  await b.eval(optC, `(async()=>{document.getElementById('profilePin').value='${PIN}';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1500))})()`);
+  const st = await b.eval(stale, `(async()=>{document.getElementById('profilePin').value='5555';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1500));return document.getElementById('msg').textContent+'|'+document.getElementById('profilePin').value})()`);
+  check('stale tab: PIN change refused, typed PIN cleared', /anderen Tab/.test(st) && st.endsWith('|'), st);
+  await b.send('Target.closeTarget', { targetId: stale });
   await b.send('Target.closeTarget', { targetId: optC });
   check('window still opens with the profile PIN (owner)', (await msg(pop, { type: 'openDownloads', pin: PIN })).ok);
 
