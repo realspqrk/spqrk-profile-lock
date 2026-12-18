@@ -396,6 +396,7 @@ async function status(sender) {
     downloads: { ...cfg.downloads, allow: settingsOpenFor(cfg, sender) && fromSettingsPage(sender) ? cfg.downloads.allow : [], allowHosts: hostsOf(cfg.downloads.allow), openUntil: sess.dlUntil > now ? sess.dlUntil : 0 },
     settings: { guard: kind, open: settingsOpenFor(cfg, sender), until: kind ? liveUntil(cfg, sender) : 0 },
     lockoutSecs: { profile: wait('profile'), admin: wait('admin') },
+    changeId: await changeId(),
   };
 }
 
@@ -415,6 +416,12 @@ function openSettings(pin, sender) {
 
 // apply: a checked setup (lib/setup.js) that replaces every setting at once, with its name
 // (managed setups) for the record. Without it, p is a page's patch of changed fields.
+// A new random id on every saved change and every reset (kept outside cfg, which a reset
+// deletes). A setup link notes it when it arrives; an automatic apply carries it back and is
+// refused if anything changed in between, so a link waiting in another tab cannot undo it.
+const changeId = async () => (await chrome.storage.local.get('changeId')).changeId || '';
+const bumpChange = () => chrome.storage.local.set({ changeId: crypto.randomUUID() });
+
 function saveSettings(p, sender, apply = null) {
   return serial(async () => {
     const cfg = await getCfg();
@@ -433,6 +440,7 @@ function saveSettings(p, sender, apply = null) {
       profilePinRev: cfg.lock.pin?.salt.slice(0, 8) || '', adminPinRev: cfg.adminPin?.salt.slice(0, 8) || '',
     };
     for (const [k, v] of Object.entries(p.expect || {})) if (k in current && current[k] !== v) return { ok: false, error: 'conflict' };
+    if (typeof apply?.ifChange === 'string' && apply.ifChange !== (await changeId())) return { ok: false, error: 'setupStale' };
 
     if (apply) {
       const s = apply.setup;
@@ -472,6 +480,7 @@ function saveSettings(p, sender, apply = null) {
     if (!cfg.downloads.block) cfg.downloads.windowAllowed = false;
 
     await putCfg(cfg);
+    await bumpChange();
     // A new or changed guard PIN ends every other page's access at once (their grants carry
     // the old revision anyway); the page that made the change keeps going, and so does the
     // author of the very first guard PIN.
@@ -516,7 +525,8 @@ async function applySetup(m, sender) {
   }
   const c = checkSetup(spec);
   if (!c.ok) return { ok: false, error: 'setupInvalid', field: c.field, line: c.line };
-  return saveSettings({}, sender, { name, source, file: source === 'file' ? file : '', setup: c.setup });
+  const ifChange = typeof m.ifChange === 'string' ? m.ifChange : null; // only for an automatic apply
+  return saveSettings({}, sender, { name, source, file: source === 'file' ? file : '', setup: c.setup, ifChange });
 }
 // The export file is saved by the worker itself, from a one-time data: URL that the download
 // guard lets through (the guard would otherwise cancel it like any other download).
@@ -548,6 +558,7 @@ function resetAll(sender) {
     if (!settingsOpenFor(cfg, sender)) return { ok: false, error: 'settingsLocked' };
     if (await isLocked(cfg)) return { ok: false, error: 'locked' };
     await chrome.storage.local.remove('cfg');
+    await bumpChange();
     revokeSettings();
     await chrome.storage.session.set({ unlocked: false, dlUntil: 0, targets: {} });
     await setRedirectRule(false);

@@ -657,5 +657,8 @@
         "content": "$1"
       }
     }
+  },
+  "setupChangedMeanwhile": {
+    "message": "Die Einstellungen wurden inzwischen geändert (hier oder in einem anderen Tab). Bitte bestätigen, ob die Vorlage sie ersetzen soll."
   }
 }

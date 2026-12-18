@@ -16,7 +16,7 @@ Use when setting up Profile Lock on a practice PC from one setup file (all profi
 - [ ] `scripts/` copied to the PC (`profile-lock-setup.ps1`, `brave-lockdown.ps1`). If PowerShell refuses to run them: `powershell -ExecutionPolicy Bypass -File .\profile-lock-setup.ps1 …` (or `Unblock-File .\*.ps1`).
 
 ## Steps
-1. **Write the setup file** (start from `scripts/setup.example.json`; reference below; replace the placeholder ID). It holds plain PINs: keep it on this PC only, outside shared or synced folders.
+1. **Write the setup file** (start from `scripts/setup.example.json`; reference below; replace the placeholder ID). Save it as UTF-8 (UTF-16 from PowerShell's `Out-File` works too, in the script and in the settings page). It holds plain PINs: keep it on this PC only, outside shared or synced folders.
 2. **Check** (elevated PowerShell, writes nothing):
    `.\profile-lock-setup.ps1 -Install -SetupFile .\praxis.json -DryRun`
    The script stops on the first problem and names it (field, profile, entry number; never a PIN). The plan shows the Windows user and Brave data folder (must be the practice user's), one row per setup with its Brave profile folder, lock, whether each PIN is set, downloads, exceptions, and the profiles without a setup from this file. Fix the file until the plan is right.

@@ -14,10 +14,10 @@ $('version').textContent = 'v' + chrome.runtime.getManifest().version;
 // first and brings this page back after the PIN), and handled when the settings are open.
 {
   const q = new URLSearchParams(location.search).get('setup');
-  if (q !== null) { sessionStorage.setItem('pendingSetup', q); sessionStorage.removeItem('pendingSaved'); history.replaceState(null, '', location.pathname); }
+  if (q !== null) { sessionStorage.setItem('pendingSetup', q); sessionStorage.removeItem('pendingSaved'); sessionStorage.removeItem('pendingRev'); history.replaceState(null, '', location.pathname); }
 }
 let pendingSetup = sessionStorage.getItem('pendingSetup');
-function donePending() { pendingSetup = null; sessionStorage.removeItem('pendingSetup'); sessionStorage.removeItem('pendingSaved'); }
+function donePending() { pendingSetup = null; for (const k of ['pendingSetup', 'pendingSaved', 'pendingRev']) sessionStorage.removeItem(k); }
 
 // The worker grants settings to this page only while this port is open: closing or
 // reloading the tab ends the grant. Pings keep the worker awake while the page is open.
@@ -85,6 +85,9 @@ async function refresh() {
 }
 async function render(s) {
   const state = s ?? (await send({ type: 'status' }));
+  // The settings as they were when the link arrived: an automatic apply is refused if they
+  // changed since (a save or reset here or in another tab).
+  if (pendingSetup !== null && state && sessionStorage.getItem('pendingRev') === null) sessionStorage.setItem('pendingRev', state.changeId ?? '');
   const open = state.settings.open;
   if (shownOpen && !open && dirty) {
     draft = { changes: readDraft(), pinCleared: !!($('profilePin').value || $('adminPin').value) }; // PINs never kept
@@ -328,13 +331,18 @@ async function handlePending(state) {
     return;
   }
   clearTimeout(waitTimer);
-  const saved = savedWhileWaiting(); // read before donePending() clears it
+  const saved = savedWhileWaiting(); // read before donePending() clears them
+  const rev = sessionStorage.getItem('pendingRev') ?? '';
   donePending();
   setupSay(''); // no longer waiting
   $('setupPick').value = 'm:' + name;
   syncPick();
   // Edits made while waiting are not thrown away without asking: the confirmation names them.
-  if (!state.settings.guard && !dirty && !saved) { await applyPicked(); return; }
+  // The worker also refuses if the settings changed since the link arrived (another tab).
+  if (!state.settings.guard && !dirty && !saved) {
+    if ((await applyPicked(rev)) !== 'stale') return;
+    setupSay(t('setupChangedMeanwhile'));
+  }
   openConfirm();
   $('setupCard').scrollIntoView({ block: 'center' });
 }
@@ -358,17 +366,20 @@ function dropPending() { if (pendingSetup !== null) donePending(); clearTimeout(
 $('setupApply').onclick = () => { if (!$('setupPick').value) return; dropPending(); setupSay(''); openConfirm(); };
 $('setupCancel').onclick = () => { closeConfirm(); $('setupApply').focus(); };
 $('setupDo').onclick = () => applyPicked();
-async function applyPicked() {
+// ifChange: only for the automatic apply of a link; returns 'stale' if the worker refused it.
+async function applyPicked(ifChange = null) {
   const v = $('setupPick').value;
   if (!v) return;
   const label = $('setupPick').selectedOptions[0]?.text || '';
   const f = fileSetups[Number(v.slice(2))];
   const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: f?.spec, label: f?.name || '', file: fileName };
+  if (ifChange !== null) m.ifChange = ifChange;
   // Whatever was applied replaces a setup link still waiting for its template.
   dropPending();
   $('setupDo').disabled = true;
   const r = await send(m).catch(() => ({ ok: false, error: 'disconnected' }));
   $('setupDo').disabled = false;
+  if (r.error === 'setupStale') return 'stale';
   closeConfirm();
   if (!r.ok) {
     setupSay(r.error === 'setupInvalid' ? (r.line ? t('errSetupInvalidLine', [r.field, String(r.line)]) : t('errSetupInvalid', [r.field || '?'])) : errText(r.error), true);
@@ -379,6 +390,13 @@ async function applyPicked() {
   setState('clean');
   setupSay(t('setupAppliedNow', [label]));
 }
+// UTF-8, or UTF-16 with its byte order mark (what Windows PowerShell 5.1's Out-File writes).
+async function fileText(file) {
+  const buf = await file.arrayBuffer();
+  const b = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+  const enc = b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : b[0] === 0xfe && b[1] === 0xff ? 'utf-16be' : 'utf-8';
+  return new TextDecoder(enc).decode(buf);
+}
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = async () => {
   const file = $('importFile').files[0];
@@ -388,7 +406,7 @@ $('importFile').onchange = async () => {
   // A refused file also drops the previous one: nothing stale stays selectable.
   fileSetups = [];
   fileName = file.name;
-  const r = file.size > 1_000_000 ? { ok: false, reason: 'size' } : readSetupFile(await file.text());
+  const r = file.size > 1_000_000 ? { ok: false, reason: 'size' } : readSetupFile(await fileText(file));
   if (!r.ok) {
     fillPick();
     const msgs = {

@@ -657,5 +657,8 @@
         "content": "$1"
       }
     }
+  },
+  "setupChangedMeanwhile": {
+    "message": "The settings were changed in the meantime (here or in another tab). Please confirm whether the setup should replace them."
   }
 }

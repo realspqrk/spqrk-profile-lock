@@ -356,6 +356,17 @@ async function setupFlow() {
   check('setup: result shown in the card, not in the footer', /„Katharina \(aus praxis\.json\)“ übernommen/.test(r.msg) && !r.footer, JSON.stringify(r));
   check('setup: history names entry and file', /Zuletzt eingerichtet aus „Katharina“ in der Datei praxis\.json/.test(r.applied), r.applied);
   check('setup: the page that applied it keeps access', s.settings.open);
+  // An automatic apply carries the settings' change id from when its link arrived: after any
+  // save or reset (e.g. in another tab) the worker refuses it, and the page asks instead.
+  const idBefore = s.changeId;
+  await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Zwischendurch';l.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
+  const idAfter = (await status(opt)).changeId;
+  const stale = await msg(opt, { type: 'applySetup', spec: { label: 'Alt' }, label: 'Alt', file: 'x.json', ifChange: idBefore });
+  check('stale automatic apply: refused after a save', idBefore && idAfter && idBefore !== idAfter && stale.error === 'setupStale' && (await status(opt)).label === 'Zwischendurch', JSON.stringify({ idBefore, idAfter, stale }));
+  await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
+  // UTF-16 with BOM (Windows PowerShell's Out-File default) imports like UTF-8.
+  const u16 = await b.eval(opt, `(async()=>{const s=${JSON.stringify(JSON.stringify(SETUP_FILE))};const u=new Uint8Array(2+s.length*2);u[0]=0xff;u[1]=0xfe;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);u[2+2*i]=c&255;u[3+2*i]=c>>8;}const dt=new DataTransfer();dt.items.add(new File([u],'utf16.json',{type:'application/json'}));const f=document.getElementById('importFile');f.files=dt.files;f.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,600));return document.getElementById('setupMsg').textContent})()`);
+  check('import: a UTF-16 file (PowerShell Out-File) loads', /2 Vorlagen/.test(u16), u16);
   const staged = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();const t=()=>document.getElementById('setupConfirmText').textContent;const before=t();document.getElementById('removeAdminPin').click();const during=t();document.getElementById('removeAdminPin').click();const after=t();document.getElementById('setupCancel').click();return {before,during,after}})()`);
   check('confirmation: a staged PIN removal adds the unsaved-changes note, undo removes it', !/Ungespeichert|nicht gespeichert/i.test(staged.before) && staged.during !== staged.before && staged.after === staged.before, JSON.stringify(staged));
   const ex = await msg(opt, { type: 'exportSettings' });
@@ -371,6 +382,8 @@ async function setupFlow() {
   // Round trip: reset, then the exported file brings back the same PINs.
   await b.eval(opt, `(async()=>{const x=document.getElementById('reset');x.click();await new Promise(r=>setTimeout(r,150));x.click();await new Promise(r=>setTimeout(r,1000))})()`);
   check('reset before the round trip', !(await status(opt)).lock.hasPin);
+  const idReset = (await status(opt)).changeId;
+  check('a reset counts as a change', idReset && idReset !== idAfter, idReset);
   check('reset: the old setup message is gone', !(await b.eval(opt, `document.getElementById('setupMsg').textContent`)));
   r = await importFile(opt, JSON.stringify({ format: 'spqrk-profile-lock-setup', version: 1, profile: ex.profile }), 'profile-lock-katharina.json');
   check('import: a one-profile export is chosen at once', r.opts.length === 2 && !r.applyDisabled, JSON.stringify(r));
