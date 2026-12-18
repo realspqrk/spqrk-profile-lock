@@ -64,6 +64,7 @@ try {
   Check 'open: not-installed profiles reported, no link' ($out -match 'Profile 3".*not installed' -and $out -notmatch 'setup=Praxis' -and $out -match 'Requested: 1\s+Not ready: 2')
   $out = Run -Open -SetupFile $f -DryRun -AssumeNotElevated -Only Katharina | Out-String
   Check 'open -Only: just that setup' ($out -match 'setup=Katharina' -and $out -match '\(of 1\)')
+  Check 'open refuses an empty -Only' ((Err -Open -SetupFile $f -DryRun -AssumeNotElevated -Only '') -match '-Only needs setup names')
   Check 'open refuses -Only with an unknown name' ((Err -Open -SetupFile $f -DryRun -AssumeNotElevated -Only Nobody) -match "no setup 'Nobody'")
   Check 'open refuses a file changed after install (setting)' ((Err -Open -DryRun -AssumeNotElevated -SetupFile (Write-Setup ($good -replace '"idleMin": 5', '"idleMin": 10'))) -match "'Katharina': idleMin")
   Check 'open refuses a file changed after install (PIN)' ((Err -Open -DryRun -AssumeNotElevated -SetupFile (Write-Setup ($good -replace '"2468"', '"8642"'))) -match "'Katharina': profilePin")
@@ -115,47 +116,50 @@ try {
   # Refusals, all before any write: the policy still holds setup X afterwards.
   $p1 = '{"name":"A","braveProfile":"Katharina"'
   $cases = [ordered]@{
-    'broken JSON, no PIN in any output'      = @(('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","defaults":{"adminPin":"55667788" "x":1}}'), 'not valid JSON')
-    'wrong format'                           = @('{"format":"x","profiles":[]}', 'format')
-    'placeholder extension ID'               = @('{"format":"spqrk-profile-lock-setup","extensionId":"PASTE-THE-32-LETTER-STORE-ID-HERE","profiles":[{"name":"A"}]}', 'still the placeholder')
-    'missing profiles'                       = @('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '"}', 'needs "profiles"')
-    'unknown top-level field'                = @($head.Replace('"profiles":[', '"profile":{},"profiles":[') + $p1 + '}]}', "top-level field 'profile'")
-    'misspelt browser option'                = @($head.Replace('"profiles":[', '"browser":{"alowNewProfiles":true},"profiles":[') + $p1 + '}]}', "browser option 'alowNewProfiles'")
-    'browser option not boolean'             = @($head.Replace('"profiles":[', '"browser":{"allowNewProfiles":"yes"},"profiles":[') + $p1 + '}]}', 'must be true or false')
-    'short PIN'                              = @($head + $p1 + ',"profilePin":"12"}]}', "'profilePin' must be 4-12 digits")
-    'full-width digits'                      = @($head + $p1 + ',"profilePin":"\uff11\uff12\uff13\uff14"}]}', "'profilePin' must be 4-12 digits")
-    'PIN with a trailing newline'            = @($head + $p1 + ',"profilePin":"1234\n"}]}', "'profilePin' must be 4-12 digits")
-    'record with too few iterations'         = @($head + $p1 + ',"profilePin":{"salt":"000102030405060708090a0b0c0d0e0f","iter":42,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7"}}]}', 'exported PIN record')
-    'record with an array salt'              = @($head + $p1 + ',"profilePin":{"salt":["000102030405060708090a0b0c0d0e0f"],"iter":210000,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7"}}]}', 'exported PIN record')
-    'lock without PIN'                       = @($head + $p1 + ',"lockEnabled":true}]}', "needs a 'profilePin'")
-    'download block without PIN'             = @($head + $p1 + ',"blockDownloads":true}]}', "needs an 'adminPin'")
-    'unknown field'                          = @($head + $p1 + ',"colour":"red"}]}', "unknown field 'colour'")
-    'field name in other case'               = @($head + $p1 + ',"LockEnabled":false}]}', "unknown field 'LockEnabled'")
-    'top-level field in other case'          = @($head.Replace('"profiles":[', '"Defaults":{},"profiles":[') + $p1 + '}]}', "top-level field 'Defaults'")
-    'record hash with a trailing newline'    = @($head + $p1 + ',"profilePin":{"salt":"000102030405060708090a0b0c0d0e0f","iter":210000,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7\n"}}]}', 'exported PIN record')
-    'numeric last label'                     = @($head + $p1 + ',"allowList":["lab.123"]}]}', "'allowList' entry 1")
-    'line break inside an entry'             = @($head + $p1 + ',"allowList":["https://lab.at/path\nbad"]}]}', "'allowList' entry 1")
-    'format in other case'                   = @($head.Replace('"spqrk-profile-lock-setup"', '"SPQRK-profile-lock-setup"') + $p1 + '}]}', 'Not a Profile Lock setup file')
-    'format as a list'                       = @($head.Replace('"spqrk-profile-lock-setup"', '["spqrk-profile-lock-setup"]') + $p1 + '}]}', 'Not a Profile Lock setup file')
-    'soft hyphen in a top-level name'        = @($head.Replace('"profiles":[', '"defau\u00adlts":{"adminPin":"1234","blockDownloads":true},"profiles":[') + $p1 + '}]}', 'contains characters other than letters')
-    'soft hyphen in a field name'            = @($head + $p1 + ',"lock\u00adEnabled":false}]}', 'contains characters other than letters')
-    'single-quoted JSON'                     = @($head.Replace('"comment"', "'comment'") + $p1 + '}]}', 'not valid JSON')
-    'unquoted field name'                    = @($head.Replace('"profiles":[', 'comment:"x","profiles":[') + $p1 + '}]}', 'not valid JSON')
-    'name that is only a BOM'                = @($head + '{"name":"\ufeff","braveProfile":"Katharina"}]}', 'needs a "name"')
-    'extension ID with a trailing newline'   = @($head.Replace('"' + $id + '"', '"' + $id + '\n"') + $p1 + '}]}', 'Extension ID missing or invalid')
-    'name in defaults'                       = @($head.Replace('"profiles":[', '"defaults":{"name":"x"},"profiles":[') + $p1 + '}]}', "unknown field 'name' in defaults")
-    'odd idle time'                          = @($head + $p1 + ',"idleMin":7}]}', "'idleMin'")
-    'allow list as text'                     = @($head + $p1 + ',"allowList":"labor.example.at"}]}', "'allowList' must be a list")
-    'fragment rule'                          = @($head + $p1 + ',"allowList":["ok.at","https://x.at/#/a"]}]}', "'allowList' entry 2")
-    'host with a path'                       = @($head + $p1 + ',"allowList":["lab.example.at/path"]}]}', "'allowList' entry 1")
-    'URL with a bad port'                    = @($head + $p1 + ',"allowList":["https://x.at:99999/"]}]}', "'allowList' entry 1")
-    'short IPv4'                             = @($head + $p1 + ',"allowList":["127.1"]}]}', "'allowList' entry 1")
-    'duplicate name (case)'                  = @($head + $p1 + '},{"name":"a","braveProfile":"Praxis"}]}', 'twice')
-    'missing Brave profile'                  = @($head + '{"name":"A","braveProfile":"Nobody"}]}', "No Brave profile 'Nobody'")
-    'two setups, one folder'                 = @($head.Replace('"Praxis",', '') + $p1 + '},{"name":"B","braveProfile":"Profile 2"}]}', "'Profile 2' is the target of several setups")
-    'a Brave profile left out'               = @(('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","profiles":[') + $p1 + '}]}', "neither set up nor listed")
+    'broken JSON, no PIN in any output'      = @((('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","defaults":{"adminPin":"55667788" "x":1}}')), 'not valid JSON')
+    'wrong format'                           = @(('{"format":"x","profiles":[]}'), 'format')
+    'placeholder extension ID'               = @(('{"format":"spqrk-profile-lock-setup","extensionId":"PASTE-THE-32-LETTER-STORE-ID-HERE","profiles":[{"name":"A"}]}'), 'still the placeholder')
+    'missing profiles'                       = @(('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '"}'), 'needs "profiles"')
+    'unknown top-level field'                = @(($head.Replace('"profiles":[', '"profile":{},"profiles":[') + $p1 + '}]}'), "top-level field 'profile'")
+    'misspelt browser option'                = @(($head.Replace('"profiles":[', '"browser":{"alowNewProfiles":true},"profiles":[') + $p1 + '}]}'), "browser option 'alowNewProfiles'")
+    'browser option not boolean'             = @(($head.Replace('"profiles":[', '"browser":{"allowNewProfiles":"yes"},"profiles":[') + $p1 + '}]}'), 'must be true or false')
+    'short PIN'                              = @(($head + $p1 + ',"profilePin":"12"}]}'), "'profilePin' must be 4-12 digits")
+    'full-width digits'                      = @(($head + $p1 + ',"profilePin":"\uff11\uff12\uff13\uff14"}]}'), "'profilePin' must be 4-12 digits")
+    'PIN with a trailing newline'            = @(($head + $p1 + ',"profilePin":"1234\n"}]}'), "'profilePin' must be 4-12 digits")
+    'record with too few iterations'         = @(($head + $p1 + ',"profilePin":{"salt":"000102030405060708090a0b0c0d0e0f","iter":42,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7"}}]}'), 'exported PIN record')
+    'record with an array salt'              = @(($head + $p1 + ',"profilePin":{"salt":["000102030405060708090a0b0c0d0e0f"],"iter":210000,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7"}}]}'), 'exported PIN record')
+    'lock without PIN'                       = @(($head + $p1 + ',"lockEnabled":true}]}'), "needs a 'profilePin'")
+    'download block without PIN'             = @(($head + $p1 + ',"blockDownloads":true}]}'), "needs an 'adminPin'")
+    'unknown field'                          = @(($head + $p1 + ',"colour":"red"}]}'), "unknown field 'colour'")
+    'field name in other case'               = @(($head + $p1 + ',"LockEnabled":false}]}'), "unknown field 'LockEnabled'")
+    'top-level field in other case'          = @(($head.Replace('"profiles":[', '"Defaults":{},"profiles":[') + $p1 + '}]}'), "top-level field 'Defaults'")
+    'record hash with a trailing newline'    = @(($head + $p1 + ',"profilePin":{"salt":"000102030405060708090a0b0c0d0e0f","iter":210000,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7\n"}}]}'), 'exported PIN record')
+    'numeric last label'                     = @(($head + $p1 + ',"allowList":["lab.123"]}]}'), "'allowList' entry 1")
+    'line break inside an entry'             = @(($head + $p1 + ',"allowList":["https://lab.at/path\nbad"]}]}'), "'allowList' entry 1")
+    'format in other case'                   = @(($head.Replace('"spqrk-profile-lock-setup"', '"SPQRK-profile-lock-setup"') + $p1 + '}]}'), 'Not a Profile Lock setup file')
+    'format as a list'                       = @(($head.Replace('"spqrk-profile-lock-setup"', '["spqrk-profile-lock-setup"]') + $p1 + '}]}'), 'Not a Profile Lock setup file')
+    'soft hyphen in a top-level name'        = @(($head.Replace('"profiles":[', '"defau\u00adlts":{"adminPin":"1234","blockDownloads":true},"profiles":[') + $p1 + '}]}'), 'contains characters other than letters')
+    'soft hyphen in a field name'            = @(($head + $p1 + ',"lock\u00adEnabled":false}]}'), 'contains characters other than letters')
+    'single-quoted JSON'                     = @(($head.Replace('"format"', "'format'") + $p1 + '}]}'), 'not valid JSON')
+    'unquoted field name'                    = @(($head.Replace('"profiles":[', 'comment:"x","profiles":[') + $p1 + '}]}'), 'not valid JSON')
+    'name that is only a BOM'                = @(($head + '{"name":"\ufeff","braveProfile":"Katharina"}]}'), 'needs a "name"')
+    'extension ID with a trailing newline'   = @(($head.Replace('"' + $id + '"', '"' + $id + '\n"') + $p1 + '}]}'), 'Extension ID missing or invalid')
+    'name in defaults'                       = @(($head.Replace('"profiles":[', '"defaults":{"name":"x"},"profiles":[') + $p1 + '}]}'), "unknown field 'name' in defaults")
+    'odd idle time'                          = @(($head + $p1 + ',"idleMin":7}]}'), "'idleMin'")
+    'allow list as text'                     = @(($head + $p1 + ',"allowList":"labor.example.at"}]}'), "'allowList' must be a list")
+    'fragment rule'                          = @(($head + $p1 + ',"allowList":["ok.at","https://x.at/#/a"]}]}'), "'allowList' entry 2")
+    'host with a path'                       = @(($head + $p1 + ',"allowList":["lab.example.at/path"]}]}'), "'allowList' entry 1")
+    'URL with a bad port'                    = @(($head + $p1 + ',"allowList":["https://x.at:99999/"]}]}'), "'allowList' entry 1")
+    'short IPv4'                             = @(($head + $p1 + ',"allowList":["127.1"]}]}'), "'allowList' entry 1")
+    'duplicate name (case)'                  = @(($head + $p1 + '},{"name":"a","braveProfile":"Praxis"}]}'), 'twice')
+    'missing Brave profile'                  = @(($head + '{"name":"A","braveProfile":"Nobody"}]}'), "No Brave profile 'Nobody'")
+    'two setups, one folder'                 = @(($head.Replace('"Praxis",', '') + $p1 + '},{"name":"B","braveProfile":"Profile 2"}]}'), "'Profile 2' is the target of several setups")
+    'a Brave profile left out'               = @((('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","profiles":[') + $p1 + '}]}'), "neither set up nor listed")
   }
   foreach ($c in $cases.GetEnumerator()) {
+    # Each row: (file text, expected error). A missing comma group would make the expected text
+    # part of the file and an empty pattern that matches any error.
+    if ($c.Value.Count -ne 2 -or -not $c.Value[1]) { Check "fixture shape: $($c.Key)" $false; continue }
     $e = Err -Install -SetupFile (Write-Setup $c.Value[0])
     Check "refuses: $($c.Key)" ($e -and $e -match [regex]::Escape($c.Value[1])) $e
   }
@@ -168,7 +172,8 @@ try {
     'lab.at:8080', 'https://u:p@x.at/', 'lab.123', '0x7f.1', 'https://lab.123/reports/', "https://lab.at/path`nbad", "lab.at`tx", 'lab%2eat', 'a_b.at', 'lab.at.',
     ('lab.' + [char]0xff11 + [char]0xff12 + [char]0xff13), ([char]0xff11 + '27.0.0.1'), ('lab' + [char]0x3002 + '123'), 'lab.xn--a', 'https://[fe80::1%12]/', 'https://[fe80::1%25eth0]/b/',
     "https://lab.at/a`tb", 'https://a_b.lab.at/x', 'xn--mller-kva.at', ('https://' + [char]0xff4c + 'ab.at/'),
-    'https://[2001:db8::/64]/', 'https://[::1/64]/', ('https://' + [char]0x301 + '.at/'), ([char]0x301 + 'lab.at'), 'http://vetlab/reports/', 'https://[::1]/x', 'https://[2001:db8::1]:8443/a', 'vetlab'
+    'https://[2001:db8::/64]/', 'https://[::1/64]/', ('https://' + [char]0x301 + '.at/'), ([char]0x301 + 'lab.at'), 'http://vetlab/reports/', 'https://[::1]/x', 'https://[2001:db8::1]:8443/a', 'vetlab',
+    'https://portal.example.at/befunde/export?filter[species]=', 'https://[::1]x/'
   $mismatch = @()
   foreach ($e in $entries) {
     $ps = -not (Err -Install -DryRun -SetupFile (Write-Setup ($head + $p1 + ',"allowList":[' + (ConvertTo-Json $e) + ']}]}')))

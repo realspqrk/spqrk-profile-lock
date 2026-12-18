@@ -154,8 +154,10 @@ function Test-AllowEntry([string]$e) {
   if (-not $s) { return $true }
   if ($s -match '\A(?i)https?://') {
     if ($s.Contains('#')) { return $false }
-    # IPv6 only in its plain form: no scope ("%eth0") and no prefix ("/64"), which the browser refuses.
-    if ($s.Contains('[') -and $s -notmatch '\A(?i)https?://\[[0-9a-f:.]+\]([:/?]|\z)') { return $false }
+    # IPv6 only in its plain form: no scope ("%eth0") and no prefix ("/64"), which the browser
+    # refuses. Only the host part counts: "?filter[x]=" in a query is fine.
+    $authority = ([regex]::Match($s, '\A(?i)https?://([^/?#]*)')).Groups[1].Value
+    if ($authority.Contains('[') -and $authority -notmatch '\A\[[0-9a-fA-F:.]+\](:[0-9]*)?\z') { return $false }
     $u = $null
     if (-not [Uri]::TryCreate($s, [UriKind]::Absolute, [ref]$u)) { return $false }
     if ($u.UserInfo) { return $false }
@@ -528,6 +530,10 @@ $raw = if (Test-Path $key) { (Get-ItemProperty $key -ErrorAction SilentlyContinu
 if (-not $raw) { throw "No stored setups in $key. Run -Install first (elevated)." }
 $stored = $raw | ConvertFrom-Json
 $names = @($plan.Rows | ForEach-Object { $_.Name })
+# An explicit -Only must name something: an empty value would quietly mean every profile.
+if ($PSBoundParameters.ContainsKey('Only') -and (-not $Only -or @($Only | Where-Object { -not $_ -or -not $_.Trim() }).Count)) {
+  throw "-Only needs setup names (as in ""name""): $($names -join ', '). Nothing was opened."
+}
 if ($Only) {
   foreach ($o in $Only) {
     if (-not @($names | Where-Object { Test-Same $_ $o }).Count) { throw "-Only: no setup '$o' in the file (setup names as in ""name"", case-sensitive: $($names -join ', '))." }

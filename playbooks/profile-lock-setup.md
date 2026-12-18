@@ -39,7 +39,7 @@ Use when setting up Profile Lock on a practice PC from one setup file (all profi
    - Repeat one profile: `.\profile-lock-setup.ps1 -Open -SetupFile .\praxis.json -Only 'Empfang'`. `-Only` takes the setup's `name` from the file (case-sensitive), not the Brave profile name; `-Open` prints the names and the exact command at the end.
 7. **Acceptance test**, for each profile this file set up, after closing and reopening Brave, with a harmless test file (e.g. a small PDF) from a site **not** on the list and one from each listed site:
 
-   Go by the effective settings in the plan from step 2 (e.g. a download window only exists where downloads are blocked):
+   Go by the effective settings in the plan from step 2 (e.g. a download window only exists where downloads are blocked). Brave's own policy can block a file too (`DownloadRestrictions`, e.g. dangerous file types; Brave then names the reason in its download list, not Profile Lock): use a harmless file (PDF), and if Brave still blocks it although Profile Lock allows it, note the effective value in `brave://policy` and settle it with whoever owns that policy before accepting the lab workflow.
 
    | Effective setting | Check |
    |---|---|

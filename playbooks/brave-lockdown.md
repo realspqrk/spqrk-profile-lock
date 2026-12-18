@@ -24,7 +24,7 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 
 ## Add a Brave profile later
 1. `.\brave-lockdown.ps1 -Status`: look at `BrowserAddPersonEnabled`.
-   - `-` (not set): new profiles are allowed on this PC; skip to 2 and leave the policy alone (no `-NewProfiles Block` afterwards).
+   - `-` (not set) or `1`: new profiles are allowed on this PC; skip to 2 and leave the policy alone (no `-NewProfiles Block` afterwards). If Brave still offers no "Add" in the profile menu, check `brave://policy` for the effective value before changing anything.
    - `0 (set by this script …)`: elevated `.\brave-lockdown.ps1 -NewProfiles Allow`, close Brave completely, start it.
    - `0` without "set by this script": another tool blocks new profiles; ask whoever manages it.
 2. Create the profile in Brave (profile menu → Add). Open it and check `brave://extensions`: Profile Lock installed, enabled (it can take a minute).

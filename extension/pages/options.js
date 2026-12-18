@@ -266,7 +266,8 @@ $('reset').onclick = async () => {
   if (!armed) { armed = true; $('reset').textContent = t('confirmReset'); armTimer = setTimeout(disarmReset, 5000); return; }
   disarmReset();
   const r = await send({ type: 'reset' }).catch(() => ({ ok: false, error: 'disconnected' }));
-  if (r.ok) { $('profilePin').value = ''; $('adminPin').value = ''; draft = null; setupSay(''); await render(r.status); setState('ok'); } else say(errText(r.error));
+  // A reset also ends a waiting setup link: the cleared profile must not pick up its template.
+  if (r.ok) { dropPending(); $('profilePin').value = ''; $('adminPin').value = ''; draft = null; setupSay(''); await render(r.status); setState('ok'); } else say(errText(r.error));
 };
 
 // ---------- setup: templates from the administration, import, export ----------
@@ -351,7 +352,10 @@ function openConfirm() {
 }
 function closeConfirm() { $('setupConfirm').hidden = true; }
 $('setupPick').addEventListener('change', () => { closeConfirm(); syncPick(); setupSay(''); });
-$('setupApply').onclick = () => { if ($('setupPick').value) openConfirm(); };
+// Choosing a setup by hand ends a link still waiting for its template: a late template must not
+// change what this confirmation applies.
+function dropPending() { if (pendingSetup !== null) donePending(); clearTimeout(waitTimer); }
+$('setupApply').onclick = () => { if (!$('setupPick').value) return; dropPending(); setupSay(''); openConfirm(); };
 $('setupCancel').onclick = () => { closeConfirm(); $('setupApply').focus(); };
 $('setupDo').onclick = () => applyPicked();
 async function applyPicked() {
@@ -361,8 +365,7 @@ async function applyPicked() {
   const f = fileSetups[Number(v.slice(2))];
   const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: f?.spec, label: f?.name || '', file: fileName };
   // Whatever was applied replaces a setup link still waiting for its template.
-  if (pendingSetup !== null) donePending();
-  clearTimeout(waitTimer);
+  dropPending();
   $('setupDo').disabled = true;
   const r = await send(m).catch(() => ({ ok: false, error: 'disconnected' }));
   $('setupDo').disabled = false;
