@@ -298,6 +298,9 @@ function syncPick() { $('setupApply').disabled = !$('setupPick').value; }
 async function loadSetups(state) {
   lastState = state;
   const info = await send({ type: 'setupInfo' }).catch(() => null);
+  // Settings closed meanwhile (e.g. an admin PIN saved in another tab): not "template missing".
+  // Show the PIN gate; the waiting link stays and starts a fresh wait after sign-in.
+  if (info?.error === 'settingsLocked') { clearTimeout(waitTimer); waitUntil = 0; await render(); return; }
   adminNames = info?.ok ? info.names : [];
   fillPick();
   const a = info?.applied;
@@ -340,31 +343,43 @@ async function handlePending(state) {
   // Edits made while waiting are not thrown away without asking: the confirmation names them.
   // The worker also refuses if the settings changed since the link arrived (another tab).
   if (!state.settings.guard && !dirty && !saved) {
-    if ((await applyPicked(rev)) !== 'stale') return;
-    setupSay(t('setupChangedMeanwhile'));
-  }
+    const r = await applyPicked(rev);
+    if (r === 'locked') {
+      // Settings closed between listing and applying: keep the link for after the PIN gate.
+      sessionStorage.setItem('pendingSetup', name); sessionStorage.setItem('pendingRev', rev); pendingSetup = name;
+      await render();
+      return;
+    }
+    if (r !== 'stale') return;
+    await render(); // show the settings as they are now, before asking to replace them
+    $('setupPick').value = 'm:' + name;
+    syncPick();
+    confirmReason = t('setupChangedMeanwhile');
+  } else if (saved) confirmReason = t('setupChangedMeanwhile');
   openConfirm();
   $('setupCard').scrollIntoView({ block: 'center' });
 }
 chrome.storage.onChanged.addListener((_c, area) => { if (area === 'managed' && lastState?.settings.open) loadSetups(lastState); });
 
-// The warning about unsaved edits follows the form while the confirmation is open.
+// The warning about unsaved edits follows the form while the confirmation is open; the reason
+// a link did not apply by itself stands in the confirmation, next to its buttons.
+let confirmReason = '';
 function confirmText() {
   const label = $('setupPick').selectedOptions[0]?.text || '';
-  $('setupConfirmText').textContent = t('setupConfirmText', [label]) + (dirty ? ' ' + t('setupConfirmDirty') : '');
+  $('setupConfirmText').textContent = (confirmReason ? confirmReason + ' ' : '') + t('setupConfirmText', [label]) + (dirty ? ' ' + t('setupConfirmDirty') : '');
 }
 function openConfirm() {
   confirmText();
   $('setupConfirm').hidden = false;
   $('setupConfirmText').focus();
 }
-function closeConfirm() { $('setupConfirm').hidden = true; }
+function closeConfirm() { $('setupConfirm').hidden = true; confirmReason = ''; }
 $('setupPick').addEventListener('change', () => { closeConfirm(); syncPick(); setupSay(''); });
 // Choosing a setup by hand ends a link still waiting for its template: a late template must not
 // change what this confirmation applies.
 function dropPending() { if (pendingSetup !== null) donePending(); clearTimeout(waitTimer); }
 $('setupApply').onclick = () => { if (!$('setupPick').value) return; dropPending(); setupSay(''); openConfirm(); };
-$('setupCancel').onclick = () => { closeConfirm(); $('setupApply').focus(); };
+$('setupCancel').onclick = () => { closeConfirm(); setupSay(''); $('setupApply').focus(); };
 $('setupDo').onclick = () => applyPicked();
 // ifChange: only for the automatic apply of a link; returns 'stale' if the worker refused it.
 async function applyPicked(ifChange = null) {
@@ -380,6 +395,7 @@ async function applyPicked(ifChange = null) {
   const r = await send(m).catch(() => ({ ok: false, error: 'disconnected' }));
   $('setupDo').disabled = false;
   if (r.error === 'setupStale') return 'stale';
+  if (ifChange !== null && r.error === 'settingsLocked') return 'locked';
   closeConfirm();
   if (!r.ok) {
     setupSay(r.error === 'setupInvalid' ? (r.line ? t('errSetupInvalidLine', [r.field, String(r.line)]) : t('errSetupInvalid', [r.field || '?'])) : errText(r.error), true);

@@ -381,6 +381,9 @@ function grantSettings(sender, cfg) {
 }
 
 async function status(sender) {
+  // The change id first: a save writes the settings, then the id, so an id read before the
+  // settings is never newer than them (at worst older, and a stale link then asks instead).
+  const cid = await changeId();
   const cfg = await getCfg();
   const sess = await getSess();
   const now = Date.now();
@@ -396,7 +399,7 @@ async function status(sender) {
     downloads: { ...cfg.downloads, allow: settingsOpenFor(cfg, sender) && fromSettingsPage(sender) ? cfg.downloads.allow : [], allowHosts: hostsOf(cfg.downloads.allow), openUntil: sess.dlUntil > now ? sess.dlUntil : 0 },
     settings: { guard: kind, open: settingsOpenFor(cfg, sender), until: kind ? liveUntil(cfg, sender) : 0 },
     lockoutSecs: { profile: wait('profile'), admin: wait('admin') },
-    changeId: await changeId(),
+    changeId: cid,
   };
 }
 

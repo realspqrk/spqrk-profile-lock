@@ -380,10 +380,11 @@ async function setupFlow() {
   await sleep(1500);
   check('export: other downloads from extension pages stay blocked', !dlFiles().some((f) => f.startsWith('sneak')), String(sneak));
   // Round trip: reset, then the exported file brings back the same PINs.
+  const idBeforeReset = (await status(opt)).changeId;
   await b.eval(opt, `(async()=>{const x=document.getElementById('reset');x.click();await new Promise(r=>setTimeout(r,150));x.click();await new Promise(r=>setTimeout(r,1000))})()`);
   check('reset before the round trip', !(await status(opt)).lock.hasPin);
   const idReset = (await status(opt)).changeId;
-  check('a reset counts as a change', idReset && idReset !== idAfter, idReset);
+  check('a reset counts as a change', idReset && idBeforeReset && idReset !== idBeforeReset, idReset);
   check('reset: the old setup message is gone', !(await b.eval(opt, `document.getElementById('setupMsg').textContent`)));
   r = await importFile(opt, JSON.stringify({ format: 'spqrk-profile-lock-setup', version: 1, profile: ex.profile }), 'profile-lock-katharina.json');
   check('import: a one-profile export is chosen at once', r.opts.length === 2 && !r.applyDisabled, JSON.stringify(r));

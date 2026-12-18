@@ -659,6 +659,6 @@
     }
   },
   "setupChangedMeanwhile": {
-    "message": "The settings were changed in the meantime (here or in another tab). Please confirm whether the setup should replace them."
+    "message": "The settings were changed while the setup was on its way (here or in another tab); the current ones are shown above."
   }
 }

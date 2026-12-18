@@ -659,6 +659,6 @@
     }
   },
   "setupChangedMeanwhile": {
-    "message": "Die Einstellungen wurden inzwischen geändert (hier oder in einem anderen Tab). Bitte bestätigen, ob die Vorlage sie ersetzen soll."
+    "message": "Die Einstellungen wurden geändert, während die Vorlage unterwegs war (hier oder in einem anderen Tab); oben stehen die aktuellen."
   }
 }
