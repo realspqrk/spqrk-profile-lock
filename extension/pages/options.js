@@ -14,10 +14,23 @@ $('version').textContent = 'v' + chrome.runtime.getManifest().version;
 // first and brings this page back after the PIN), and handled when the settings are open.
 {
   const q = new URLSearchParams(location.search).get('setup');
-  if (q !== null) { sessionStorage.setItem('pendingSetup', q); sessionStorage.removeItem('pendingSaved'); sessionStorage.removeItem('pendingRev'); sessionStorage.removeItem('pendingUntil'); history.replaceState(null, '', location.pathname); }
+  if (q !== null) {
+    for (const k of ['pendingSaved', 'pendingRev', 'pendingUntil', 'pendingAsk', 'confirmLink', 'confirmRev']) sessionStorage.removeItem(k);
+    sessionStorage.setItem('pendingSetup', q);
+    history.replaceState(null, '', location.pathname);
+  }
+  // A link's confirmation that was open when the page went away (the profile locked, a reload)
+  // comes back as a link that asks again.
+  const c = sessionStorage.getItem('confirmLink');
+  if (c !== null && sessionStorage.getItem('pendingSetup') === null) {
+    sessionStorage.setItem('pendingSetup', c);
+    sessionStorage.setItem('pendingRev', sessionStorage.getItem('confirmRev') ?? '');
+    sessionStorage.setItem('pendingAsk', '1');
+  }
+  sessionStorage.removeItem('confirmLink'); sessionStorage.removeItem('confirmRev');
 }
 let pendingSetup = sessionStorage.getItem('pendingSetup');
-function donePending() { pendingSetup = null; for (const k of ['pendingSetup', 'pendingSaved', 'pendingRev', 'pendingUntil']) sessionStorage.removeItem(k); }
+function donePending() { pendingSetup = null; for (const k of ['pendingSetup', 'pendingSaved', 'pendingRev', 'pendingUntil', 'pendingAsk']) sessionStorage.removeItem(k); }
 
 // The worker grants settings to this page only while this port is open: closing or
 // reloading the tab ends the grant. Pings keep the worker awake while the page is open.
@@ -91,10 +104,19 @@ async function render(s) {
   // changed since (a save or reset here or in another tab).
   if (pendingSetup !== null && state && sessionStorage.getItem('pendingRev') === null) sessionStorage.setItem('pendingRev', state.changeId ?? '');
   const open = state.settings.open;
-  if (shownOpen && !open && dirty) {
-    draft = { changes: readDraft(), pinCleared: !!($('profilePin').value || $('adminPin').value) }; // PINs never kept
-  }
   const guardChanged = shownGuard !== null && shownGuard !== state.settings.guard;
+  // Access ended or its PIN changed (e.g. a reset in another tab): unsaved field edits come
+  // back on top of the new saved values; typed PINs never do (they were meant for the old state).
+  if (shownOpen && dirty && (!open || guardChanged)) {
+    draft = { changes: readDraft(), pinCleared: !!($('profilePin').value || $('adminPin').value) };
+  }
+  // Any re-render takes the saved PIN state as it is now: a typed PIN left in the field would
+  // be saved later against it.
+  if (open && ($('profilePin').value || $('adminPin').value)) {
+    $('profilePin').value = ''; $('adminPin').value = '';
+    if (!draft) draft = { changes: {}, pinCleared: true };
+    else draft.pinCleared = true;
+  }
   shownOpen = open;
   shownGuard = state.settings.guard;
   $('gate').hidden = open;
@@ -104,7 +126,8 @@ async function render(s) {
   // A PIN gate (expired access, a PIN changed elsewhere) does not cancel a link's confirmation:
   // the link asks again after sign-in. Only Abbrechen cancels it.
   if (!open && confirmLink) restorePending(confirmLink, confirmRev);
-  closeConfirm();
+  // An open confirmation stays across an ordinary re-render (e.g. Save); its text follows.
+  if (!open) closeConfirm();
   if (!open) gateSeen = true;
   else if (gateSeen) {
     gateSeen = false;
@@ -157,6 +180,7 @@ async function render(s) {
     recomputeDirty();
     if (d.pinCleared) say(t('pinReenter'), 'info');
   }
+  if (!$('setupConfirm').hidden) confirmText();
   await loadSetups(state); // last: applying a setup renders the page again
 }
 function syncEnabled() {
@@ -281,7 +305,7 @@ $('reset').onclick = async () => {
   disarmReset();
   const r = await send({ type: 'reset' }).catch(() => ({ ok: false, error: 'disconnected' }));
   // A reset also ends a waiting setup link: the cleared profile must not pick up its template.
-  if (r.ok) { dropPending(); $('profilePin').value = ''; $('adminPin').value = ''; draft = null; setupSay(''); await render(r.status); setState('ok'); } else say(errText(r.error));
+  if (r.ok) { dropPending(); closeConfirm(); $('profilePin').value = ''; $('adminPin').value = ''; draft = null; setupSay(''); await render(r.status); setState('ok'); } else say(errText(r.error));
 };
 
 // ---------- setup: templates from the administration, import, export ----------
@@ -332,6 +356,7 @@ function restorePending(name, rev) {
   sessionStorage.setItem('pendingSetup', name);
   sessionStorage.setItem('pendingRev', rev);
   sessionStorage.removeItem('pendingUntil');
+  sessionStorage.setItem('pendingAsk', '1'); // an interrupted confirmation asks again, never applies by itself
   pendingSetup = name;
 }
 async function handlePending(state) {
@@ -358,12 +383,13 @@ async function handlePending(state) {
   const rev = sessionStorage.getItem('pendingRev') ?? '';
   // Found only after the deadline (e.g. the PC slept while the page waited): ask, never apply.
   const late = until > 0 && Date.now() > until;
+  const mustAsk = sessionStorage.getItem('pendingAsk') === '1';
   donePending();
   setupSay(''); // no longer waiting
   $('setupPick').value = 'm:' + name;
   syncPick();
   // The worker also refuses this automatic apply if the settings changed since the link arrived.
-  if (!state.settings.guard && !dirty && !saved && !late) {
+  if (!state.settings.guard && !dirty && !saved && !late && !mustAsk) {
     if ((await applyPicked(rev, name)) !== 'stale') return;
   }
   await askFresh(name, rev, late);
@@ -386,10 +412,10 @@ async function askFresh(link, rev, late = false) {
   if (!$('setupPick').value) return;
   confirmLink = link;
   confirmRev = st.changeId; // "Ersetzen" replaces these saved settings, or asks again
+  if (link) { sessionStorage.setItem('confirmLink', link); sessionStorage.setItem('confirmRev', st.changeId); }
   const why = [];
   if (late) why.push(t('setupLate'));
   if (st.changeId !== rev) why.push(t('setupChangedMeanwhile'));
-  if (why.length) why.push(behind && dirty ? t('setupFormNotSaved') : t('setupFormCurrent'));
   confirmReason = why.join(' ');
   openConfirm();
   $('setupCard').scrollIntoView({ block: 'center' });
@@ -402,14 +428,21 @@ let confirmLink = null; // the link whose setup the open confirmation is for
 let confirmRev = ''; // the saved settings' change id the open confirmation is about
 function confirmText() {
   const label = $('setupPick').selectedOptions[0]?.text || '';
-  $('setupConfirmText').textContent = (confirmReason ? confirmReason + ' ' : '') + t('setupConfirmText', [label]) + (dirty ? ' ' + t('setupConfirmDirty') : '');
+  // What the form shows, as it is right now (typing, undo and saves change it).
+  const moved = shownChange !== confirmRev;
+  const form = dirty ? (confirmReason || moved ? t('setupFormNotSaved') : '')
+    : moved ? t('setupFormMoved') : confirmReason ? t('setupFormCurrent') : '';
+  $('setupConfirmText').textContent = [confirmReason, form, t('setupConfirmText', [label]), dirty ? t('setupConfirmDirty') : ''].filter(Boolean).join(' ');
 }
 function openConfirm() {
   confirmText();
   $('setupConfirm').hidden = false;
   $('setupConfirmText').focus();
 }
-function closeConfirm() { $('setupConfirm').hidden = true; confirmReason = ''; confirmLink = null; confirmRev = ''; }
+function closeConfirm() {
+  $('setupConfirm').hidden = true; confirmReason = ''; confirmLink = null; confirmRev = '';
+  sessionStorage.removeItem('confirmLink'); sessionStorage.removeItem('confirmRev');
+}
 $('setupPick').addEventListener('change', () => { closeConfirm(); syncPick(); setupSay(''); });
 // Choosing a setup by hand ends a link still waiting for its template: a late template must not
 // change what this confirmation applies.
@@ -420,6 +453,9 @@ $('setupCancel').onclick = () => { closeConfirm(); setupSay(''); $('setupApply')
 // ones and asks again.
 $('setupDo').onclick = async () => {
   const link = confirmLink, rev = confirmRev;
+  // The saved settings moved since the confirmation opened and the form holds nothing unsaved:
+  // show them first.
+  if (!dirty && shownChange !== rev) { await askFresh(link, rev); return; }
   if ((await applyPicked(rev, link)) === 'stale') await askFresh(link, rev);
 };
 // ifChange: the settings' change id this apply is meant for; 'stale' if they changed since.

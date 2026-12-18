@@ -387,6 +387,18 @@ async function setupFlow() {
     const out={text:document.getElementById('setupConfirmText').textContent,label:l.value};
     document.getElementById('setupCancel').click();out.after=l.value;return out})()`);
   check('confirmation: an unsaved draft stays, and the confirmation says it is not the saved state', keep.label === 'Entwurf' && keep.after === 'Entwurf' && /ungespeicherten/.test(keep.text), JSON.stringify(keep));
+  // Saving while the confirmation is open keeps it; its text follows the form; "Ersetzen" then
+  // first shows the newly saved state and asks again.
+  const kept = await b.eval(opt, `(async()=>{const w=(ms)=>new Promise(r=>setTimeout(r,ms));const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));await chrome.runtime.sendMessage({type:'saveSettings',patch:{label:'Katharina'}});
+    const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await w(400);
+    l.value='Gespeichert';l.dispatchEvent(new Event('input',{bubbles:true}));const typing=document.getElementById('setupConfirmText').textContent;
+    document.getElementById('save').click();await w(1200);
+    const afterSave={open:!document.getElementById('setupConfirm').hidden,text:document.getElementById('setupConfirmText').textContent};
+    document.getElementById('setupDo').click();await w(800);
+    const again={open:!document.getElementById('setupConfirm').hidden,text:document.getElementById('setupConfirmText').textContent};
+    document.getElementById('setupCancel').click();
+    l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await w(1200);return {typing,afterSave,again}})()`);
+  check('confirmation: stays open through Save, text follows the form, Ersetzen asks again first', /verloren|Ungespeichert|ungespeichert/i.test(kept.typing) && kept.afterSave.open && /seither geändert/.test(kept.afterSave.text) && kept.again.open && /aktuell gespeicherte/.test(kept.again.text), JSON.stringify(kept));
   // Back to a clean form: undo the draft, then save the same label elsewhere.
   await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));await chrome.runtime.sendMessage({type:'saveSettings',patch:{label:'Katharina'}})})()`);
   const staged = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await new Promise(r=>setTimeout(r,300));const t=()=>document.getElementById('setupConfirmText').textContent;const before=t();document.getElementById('removeAdminPin').click();const during=t();document.getElementById('removeAdminPin').click();const after=t();document.getElementById('setupCancel').click();return {before,during,after}})()`);

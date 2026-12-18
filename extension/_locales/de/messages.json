@@ -669,5 +669,8 @@
   },
   "setupFormNotSaved": {
     "message": "Oben stehen noch Ihre ungespeicherten Änderungen, nicht der gespeicherte Stand."
+  },
+  "setupFormMoved": {
+    "message": "Der gespeicherte Stand hat sich seither geändert; „Ersetzen“ zeigt ihn zuerst."
   }
 }

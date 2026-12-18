@@ -669,5 +669,8 @@
   },
   "setupFormNotSaved": {
     "message": "The form above still shows your unsaved changes, not what is saved."
+  },
+  "setupFormMoved": {
+    "message": "The saved settings have changed since; \"Replace\" shows them first."
   }
 }
