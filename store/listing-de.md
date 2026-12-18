@@ -9,10 +9,10 @@ Profile Lock legt eine PIN auf ein Brave- oder Chrome-Profil auf einem gemeinsam
 
 Funktionen
 - Profil-PIN: jeder Tab zeigt den Sperrbildschirm, bis die PIN stimmt (Web, interne Seiten, Dateien, andere Erweiterungen).
-- Sperrt nach jedem Start, bei Inaktivität (1–60 Minuten), mit der Windows-Sperre und wenn das letzte Fenster schließt.
+- Sperrt nach jedem Start, wenn das Profil 1–60 Minuten nicht benutzt wird, mit der Windows-Sperre und wenn das letzte Fenster schließt.
 - Downloads in diesem Profil abbrechen. PDFs ansehen und drucken bleibt möglich.
 - Download-Zeitfenster: mit der PIN für 5–60 Minuten freigeben. Schließt von selbst, beim Sperren und beim Neustart.
-- Admin-PIN (optional) schützt die Einstellungen. Die Profil-PIN allein lockert die Download-Sperre nicht.
+- Admin-PIN (optional) schützt die Einstellungen. Mit Admin-PIN lässt sich die Download-Sperre mit der Profil-PIN nicht lockern.
 - Nach 5 falschen PINs Wartezeit ab 30 Sekunden, verdoppelt bis 15 Minuten.
 - Deutsch und Englisch, hell und dunkel. PIN: 4–12 Ziffern. Optionaler Name auf dem Sperrbildschirm.
 - Brave und Chrome (Chromium 120+).
@@ -20,10 +20,10 @@ Funktionen
 Einrichten
 1. Erweiterung installieren und je Browser-Profil eine Profil-PIN setzen.
 2. Download-Sperre einschalten, bei Bedarf eine Admin-PIN setzen.
-3. Gegen Entfernen durch einen Admin per Richtlinie installieren lassen.
+3. Damit niemand sie entfernen kann: von einem Admin per Richtlinie installieren lassen.
 
 Grenzen
-Für vollen Schutz installiert ein Admin die Erweiterung per Richtlinie; sonst lässt sie sich entfernen. Dafür die Registrierung ändern.
+Für vollen Schutz installiert ein Admin die Erweiterung per Richtlinie (Registrierung); sonst lässt sie sich entfernen.
 Abschreckung, keine Verschlüsselung. Der Profilordner bleibt für das gemeinsame Windows-Konto lesbar.
 Lesezeichenleiste und Adressvorschläge bleiben sichtbar. In Brave kann die neue Tab-Seite beim Start aufblitzen.
 Pop-ups anderer Erweiterungen (etwa ein Passwort-Manager) sind nicht abgedeckt; dafür eine eigene PIN setzen.
