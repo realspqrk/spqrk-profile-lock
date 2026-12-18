@@ -367,6 +367,18 @@ async function setupFlow() {
   // UTF-16 with BOM (Windows PowerShell's Out-File default) imports like UTF-8.
   const u16 = await b.eval(opt, `(async()=>{const s=${JSON.stringify(JSON.stringify(SETUP_FILE))};const u=new Uint8Array(2+s.length*2);u[0]=0xff;u[1]=0xfe;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);u[2+2*i]=c&255;u[3+2*i]=c>>8;}const dt=new DataTransfer();dt.items.add(new File([u],'utf16.json',{type:'application/json'}));const f=document.getElementById('importFile');f.files=dt.files;f.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,600));return document.getElementById('setupMsg').textContent})()`);
   check('import: a UTF-16 file (PowerShell Out-File) loads', /2 Vorlagen/.test(u16), u16);
+  // UTF-32 with BOM (Out-File -Encoding utf32), which the setup script reads too.
+  const u32 = await b.eval(opt, `(async()=>{const s=[...${JSON.stringify(JSON.stringify(SETUP_FILE))}];const dv=new DataView(new ArrayBuffer(4+s.length*4));dv.setUint32(0,0xfeff,true);s.forEach((c,i)=>dv.setUint32(4+4*i,c.codePointAt(0),true));const dt=new DataTransfer();dt.items.add(new File([dv.buffer],'utf32.json',{type:'application/json'}));const f=document.getElementById('importFile');f.files=dt.files;f.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,600));return document.getElementById('setupMsg').textContent})()`);
+  check('import: a UTF-32 file loads', /2 Vorlagen/.test(u32), u32);
+  // "Ersetzen" replaces only the settings it showed: a save elsewhere meanwhile (here: a
+  // message, as from another tab) makes the page show the current settings and ask again.
+  const ask = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();
+    await chrome.runtime.sendMessage({type:'saveSettings',patch:{label:'Anderswo'}});
+    document.getElementById('setupDo').click();await new Promise(r=>setTimeout(r,1500));
+    const out={open:!document.getElementById('setupConfirm').hidden,text:document.getElementById('setupConfirmText').textContent,label:document.getElementById('label').value};
+    document.getElementById('setupCancel').click();out.afterCancel=document.getElementById('setupConfirm').hidden;return out})()`);
+  check('confirmation: settings changed elsewhere → current values shown, asked again', ask.open && /inzwischen|unterwegs|geändert/.test(ask.text) && ask.label === 'Anderswo' && ask.afterCancel && (await status(opt)).label === 'Anderswo', JSON.stringify(ask));
+  await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
   const staged = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();const t=()=>document.getElementById('setupConfirmText').textContent;const before=t();document.getElementById('removeAdminPin').click();const during=t();document.getElementById('removeAdminPin').click();const after=t();document.getElementById('setupCancel').click();return {before,during,after}})()`);
   check('confirmation: a staged PIN removal adds the unsaved-changes note, undo removes it', !/Ungespeichert|nicht gespeichert/i.test(staged.before) && staged.during !== staged.before && staged.after === staged.before, JSON.stringify(staged));
   const ex = await msg(opt, { type: 'exportSettings' });

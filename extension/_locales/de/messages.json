@@ -660,5 +660,8 @@
   },
   "setupChangedMeanwhile": {
     "message": "Die Einstellungen wurden geändert, während die Vorlage unterwegs war (hier oder in einem anderen Tab); oben stehen die aktuellen."
+  },
+  "setupLate": {
+    "message": "Die Vorlage kam erst nach Ablauf der Wartezeit an (z. B. nach dem Ruhezustand); oben stehen die aktuellen Einstellungen."
   }
 }

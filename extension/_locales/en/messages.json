@@ -660,5 +660,8 @@
   },
   "setupChangedMeanwhile": {
     "message": "The settings were changed while the setup was on its way (here or in another tab); the current ones are shown above."
+  },
+  "setupLate": {
+    "message": "The setup arrived only after the waiting time (e.g. after sleep); the current settings are shown above."
   }
 }

@@ -14,10 +14,10 @@ $('version').textContent = 'v' + chrome.runtime.getManifest().version;
 // first and brings this page back after the PIN), and handled when the settings are open.
 {
   const q = new URLSearchParams(location.search).get('setup');
-  if (q !== null) { sessionStorage.setItem('pendingSetup', q); sessionStorage.removeItem('pendingSaved'); sessionStorage.removeItem('pendingRev'); history.replaceState(null, '', location.pathname); }
+  if (q !== null) { sessionStorage.setItem('pendingSetup', q); sessionStorage.removeItem('pendingSaved'); sessionStorage.removeItem('pendingRev'); sessionStorage.removeItem('pendingUntil'); history.replaceState(null, '', location.pathname); }
 }
 let pendingSetup = sessionStorage.getItem('pendingSetup');
-function donePending() { pendingSetup = null; for (const k of ['pendingSetup', 'pendingSaved', 'pendingRev']) sessionStorage.removeItem(k); }
+function donePending() { pendingSetup = null; for (const k of ['pendingSetup', 'pendingSaved', 'pendingRev', 'pendingUntil']) sessionStorage.removeItem(k); }
 
 // The worker grants settings to this page only while this port is open: closing or
 // reloading the tab ends the grant. Pings keep the worker awake while the page is open.
@@ -78,6 +78,7 @@ let draft = null; // survives an expired or revoked grant; PIN fields never do
 // ---------- render ----------
 let shownOpen = null;
 let shownGuard = null;
+let shownChange = ''; // the settings' change id the form shows (see askFresh)
 let expiry = 0;
 async function refresh() {
   const s = await send({ type: 'status' }).catch(() => null);
@@ -139,6 +140,7 @@ async function render(s) {
   setState('clean');
   base = readFields();
   pinRev = state.pinRev;
+  shownChange = state.changeId ?? '';
   const d = draft;
   draft = null; // consumed once, whatever happens next
   if (d) {
@@ -281,7 +283,6 @@ let adminNames = [];
 let fileSetups = []; // entries of the last imported file, all checked: [{ name, spec }]
 let fileName = '';
 let lastState = null;
-let waitUntil = 0;
 let waitTimer = 0;
 
 function fillPick() {
@@ -300,7 +301,7 @@ async function loadSetups(state) {
   const info = await send({ type: 'setupInfo' }).catch(() => null);
   // Settings closed meanwhile (e.g. an admin PIN saved in another tab): not "template missing".
   // Show the PIN gate; the waiting link stays and starts a fresh wait after sign-in.
-  if (info?.error === 'settingsLocked') { clearTimeout(waitTimer); waitUntil = 0; await render(); return; }
+  if (info?.error === 'settingsLocked') { clearTimeout(waitTimer); sessionStorage.removeItem('pendingUntil'); await render(); return; }
   adminNames = info?.ok ? info.names : [];
   fillPick();
   const a = info?.applied;
@@ -312,18 +313,28 @@ async function loadSetups(state) {
   if (pendingSetup !== null) await handlePending(state);
 }
 // The script's link: a profile without any PIN takes the setup at once (it is open to
-// everyone anyway); one with a PIN shows the confirmation after the PIN gate.
+// everyone anyway), if it arrives within the waiting time and nothing changed meanwhile;
+// otherwise, and on a profile with a PIN, the page asks (after the PIN gate).
 let pendingShown = false;
 // An ordinary save while the link waits: the template then asks first (kept across reloads).
 const savedWhileWaiting = () => sessionStorage.getItem('pendingSaved') === '1';
+// Keeps a link through a PIN gate; after sign-in it waits afresh.
+function restorePending(name, rev) {
+  sessionStorage.setItem('pendingSetup', name);
+  sessionStorage.setItem('pendingRev', rev);
+  sessionStorage.removeItem('pendingUntil');
+  pendingSetup = name;
+}
 async function handlePending(state) {
   const name = pendingSetup;
   // The script opened this page for the setup: its outcome is in the card, so bring it into view.
   if (!pendingShown) { pendingShown = true; $('setupCard').scrollIntoView({ block: 'center' }); }
+  // The deadline is kept in this tab's session storage, so a reload does not extend it.
+  let until = Number(sessionStorage.getItem('pendingUntil')) || 0;
   if (!adminNames.includes(name)) {
     // Brave may not have read the policy yet: wait a little before calling it missing.
-    if (!waitUntil) waitUntil = Date.now() + 60000;
-    if (Date.now() < waitUntil) {
+    if (!until) { until = Date.now() + 60000; sessionStorage.setItem('pendingUntil', String(until)); }
+    if (Date.now() < until) {
       setupSay(t('setupWaiting', [name]));
       clearTimeout(waitTimer);
       waitTimer = setTimeout(() => lastState?.settings.open && loadSetups(lastState), 3000);
@@ -336,34 +347,42 @@ async function handlePending(state) {
   clearTimeout(waitTimer);
   const saved = savedWhileWaiting(); // read before donePending() clears them
   const rev = sessionStorage.getItem('pendingRev') ?? '';
+  // Found only after the deadline (e.g. the PC slept while the page waited): ask, never apply.
+  const late = until > 0 && Date.now() > until;
   donePending();
   setupSay(''); // no longer waiting
   $('setupPick').value = 'm:' + name;
   syncPick();
-  // Edits made while waiting are not thrown away without asking: the confirmation names them.
-  // The worker also refuses if the settings changed since the link arrived (another tab).
-  if (!state.settings.guard && !dirty && !saved) {
-    const r = await applyPicked(rev);
-    if (r === 'locked') {
-      // Settings closed between listing and applying: keep the link for after the PIN gate.
-      sessionStorage.setItem('pendingSetup', name); sessionStorage.setItem('pendingRev', rev); pendingSetup = name;
-      await render();
-      return;
-    }
-    if (r !== 'stale') return;
-    await render(); // show the settings as they are now, before asking to replace them
-    $('setupPick').value = 'm:' + name;
-    syncPick();
-    confirmReason = t('setupChangedMeanwhile');
-  } else if (saved) confirmReason = t('setupChangedMeanwhile');
+  // The worker also refuses this automatic apply if the settings changed since the link arrived.
+  if (!state.settings.guard && !dirty && !saved && !late) {
+    if ((await applyPicked(rev, name)) !== 'stale') return;
+  }
+  await askFresh(name, rev, late);
+}
+chrome.storage.onChanged.addListener((_c, area) => { if (area === 'managed' && lastState?.settings.open) loadSetups(lastState); });
+
+// Every confirmation before a setup replaces the settings starts from the saved settings as
+// they are now (another tab may have changed them; unsaved edits here stay on top) and names
+// the reason the link did not apply by itself.
+async function askFresh(link, rev, late = false) {
+  const st = await send({ type: 'status' }).catch(() => null);
+  if (!st) return;
+  if (!st.settings.open) { if (link) restorePending(link, rev); await render(st); return; }
+  if (dirty) draft = { changes: readDraft(), pinCleared: !!($('profilePin').value || $('adminPin').value) };
+  await render(st);
+  if (link) $('setupPick').value = 'm:' + link;
+  syncPick();
+  if (!$('setupPick').value) return;
+  confirmLink = link;
+  confirmReason = late ? t('setupLate') : st.changeId !== rev ? t('setupChangedMeanwhile') : '';
   openConfirm();
   $('setupCard').scrollIntoView({ block: 'center' });
 }
-chrome.storage.onChanged.addListener((_c, area) => { if (area === 'managed' && lastState?.settings.open) loadSetups(lastState); });
 
 // The warning about unsaved edits follows the form while the confirmation is open; the reason
 // a link did not apply by itself stands in the confirmation, next to its buttons.
 let confirmReason = '';
+let confirmLink = null; // the link whose setup the open confirmation is for
 function confirmText() {
   const label = $('setupPick').selectedOptions[0]?.text || '';
   $('setupConfirmText').textContent = (confirmReason ? confirmReason + ' ' : '') + t('setupConfirmText', [label]) + (dirty ? ' ' + t('setupConfirmDirty') : '');
@@ -373,30 +392,42 @@ function openConfirm() {
   $('setupConfirm').hidden = false;
   $('setupConfirmText').focus();
 }
-function closeConfirm() { $('setupConfirm').hidden = true; confirmReason = ''; }
+function closeConfirm() { $('setupConfirm').hidden = true; confirmReason = ''; confirmLink = null; }
 $('setupPick').addEventListener('change', () => { closeConfirm(); syncPick(); setupSay(''); });
 // Choosing a setup by hand ends a link still waiting for its template: a late template must not
 // change what this confirmation applies.
 function dropPending() { if (pendingSetup !== null) donePending(); clearTimeout(waitTimer); }
 $('setupApply').onclick = () => { if (!$('setupPick').value) return; dropPending(); setupSay(''); openConfirm(); };
 $('setupCancel').onclick = () => { closeConfirm(); setupSay(''); $('setupApply').focus(); };
-$('setupDo').onclick = () => applyPicked();
-// ifChange: only for the automatic apply of a link; returns 'stale' if the worker refused it.
-async function applyPicked(ifChange = null) {
+// "Ersetzen" replaces exactly the settings shown: if they changed since, the page shows the new
+// ones and asks again.
+$('setupDo').onclick = async () => {
+  const link = confirmLink, shown = shownChange;
+  if ((await applyPicked(shown, link)) === 'stale') await askFresh(link, shown);
+};
+// ifChange: the settings' change id this apply is meant for; 'stale' if they changed since.
+// link: the setup link behind it, kept through a PIN gate that appears meanwhile.
+async function applyPicked(ifChange, link = null) {
   const v = $('setupPick').value;
   if (!v) return;
   const label = $('setupPick').selectedOptions[0]?.text || '';
   const f = fileSetups[Number(v.slice(2))];
   const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: f?.spec, label: f?.name || '', file: fileName };
-  if (ifChange !== null) m.ifChange = ifChange;
+  m.ifChange = ifChange;
   // Whatever was applied replaces a setup link still waiting for its template.
   dropPending();
   $('setupDo').disabled = true;
   const r = await send(m).catch(() => ({ ok: false, error: 'disconnected' }));
   $('setupDo').disabled = false;
   if (r.error === 'setupStale') return 'stale';
-  if (ifChange !== null && r.error === 'settingsLocked') return 'locked';
   closeConfirm();
+  if (r.error === 'settingsLocked') {
+    // Settings closed meanwhile (a PIN set or changed elsewhere): show the gate; a link asks
+    // again after sign-in.
+    if (link) restorePending(link, ifChange);
+    await render();
+    return 'locked';
+  }
   if (!r.ok) {
     setupSay(r.error === 'setupInvalid' ? (r.line ? t('errSetupInvalidLine', [r.field, String(r.line)]) : t('errSetupInvalid', [r.field || '?'])) : errText(r.error), true);
     return;
@@ -406,11 +437,19 @@ async function applyPicked(ifChange = null) {
   setState('clean');
   setupSay(t('setupAppliedNow', [label]));
 }
-// UTF-8, or UTF-16 with its byte order mark (what Windows PowerShell 5.1's Out-File writes).
+// UTF-8, or UTF-16/UTF-32 with a byte order mark (what Windows PowerShell 5.1's Out-File writes
+// by default or with -Encoding utf32), as the setup script reads them.
 async function fileText(file) {
   const buf = await file.arrayBuffer();
-  const b = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
-  const enc = b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : b[0] === 0xfe && b[1] === 0xff ? 'utf-16be' : 'utf-8';
+  const b = new Uint8Array(buf);
+  const has = (...x) => x.every((v, i) => b[i] === v);
+  if (has(0xff, 0xfe, 0, 0) || has(0, 0, 0xfe, 0xff)) {
+    const le = b[0] === 0xff, dv = new DataView(buf);
+    let s = '';
+    try { for (let i = 4; i + 3 < b.length; i += 4) s += String.fromCodePoint(dv.getUint32(i, le)); } catch { return ''; } // not UTF-32 after all: "not valid JSON"
+    return s;
+  }
+  const enc = has(0xff, 0xfe) ? 'utf-16le' : has(0xfe, 0xff) ? 'utf-16be' : 'utf-8';
   return new TextDecoder(enc).decode(buf);
 }
 $('importBtn').onclick = () => $('importFile').click();
