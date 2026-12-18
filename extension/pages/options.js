@@ -315,6 +315,7 @@ const fmtWhen = (ms) => new Date(ms).toLocaleString(chrome.i18n.getUILanguage(),
 let adminNames = [];
 let fileSetups = []; // entries of the last imported file, all checked: [{ name, spec }]
 let importSeq = 0; // the newest import; an older one finishing later no longer counts
+let loadedNote = null; // { file, text }: the "file loaded" message the newest import showed
 let lastState = null;
 let waitTimer = 0;
 
@@ -410,7 +411,11 @@ async function askFresh(link, rev, late = false) {
   else await loadSetups(st);
   // The link's template is gone meanwhile (policy changed): no confirmation for it.
   if (link && !adminNames.includes(link)) { closeConfirm(); setupSay(t('errSetupMissing', [link]), true); return; }
-  if (link) $('setupPick').value = 'm:' + link;
+  if (link) {
+    $('setupPick').value = 'm:' + link;
+    // A file that finished loading just before: its "apply it" note would now point here.
+    if (loadedNote && $('setupMsg').textContent === loadedNote.text) setupSay(t('setupFileLoadedPick', [loadedNote.file]));
+  }
   syncPick();
   if (!$('setupPick').value) { closeConfirm(); return; }
   confirmLink = link;
@@ -538,6 +543,7 @@ $('importFile').onchange = async () => {
   try { r = file.size > 1_000_000 ? { ok: false, reason: 'size' } : readSetupFile(await fileText(file)); }
   catch { r = { ok: false, reason: 'read' }; } // e.g. removed media, a share that went away
   if (seq !== importSeq) return; // a newer import started meanwhile: only that one counts
+  loadedNote = null;
   if (!r.ok) {
     const msgs = {
       size: () => t('errSetupSize', [file.name]), json: () => t('errSetupJson', [file.name]), format: () => t('errSetupFile'), read: () => t('errSetupRead', [file.name]),
@@ -562,6 +568,7 @@ $('importFile').onchange = async () => {
   syncPick();
   setupSay(linkOpen ? t('setupFileLoadedPick', [file.name])
     : fileSetups.length === 1 ? t('setupFileLoadedOne', [file.name]) : t('setupFileLoadedMany', [file.name, String(fileSetups.length)]));
+  loadedNote = { file: file.name, text: $('setupMsg').textContent };
   if (!linkOpen) $('setupPick').focus();
 };
 $('exportBtn').onclick = async () => {
