@@ -392,10 +392,10 @@
     "message": "Setup"
   },
   "cardSetupDesc": {
-    "message": "Takes all settings and PINs at once: from a setup the administration provided (setup script) or from a file. Exports hold the PINs only as hashes; still keep the file as private as the PINs."
+    "message": "Takes all settings and PINs of this Brave profile at once: from a setup the administration provided (setup script) or from a file. Acts at once, without Save. Exported files hold the PINs only as hashes; still keep them private."
   },
   "setupFromAdmin": {
-    "message": "$NAME$ (administration)",
+    "message": "$NAME$ (administration setup)",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -404,16 +404,20 @@
     }
   },
   "setupFromFile": {
-    "message": "$NAME$ (file)",
+    "message": "$NAME$ (from $FILE$)",
     "placeholders": {
       "NAME": {
         "content": "$1",
         "example": "Katharina"
+      },
+      "FILE": {
+        "content": "$2",
+        "example": "office.json"
       }
     }
   },
   "setupFileSingle": {
-    "message": "File “$FILE$”",
+    "message": "File $FILE$",
     "placeholders": {
       "FILE": {
         "content": "$1",
@@ -422,62 +426,13 @@
     }
   },
   "setupApply": {
-    "message": "Apply"
-  },
-  "confirmSetup": {
-    "message": "Really replace everything?"
+    "message": "Apply …"
   },
   "importFile": {
     "message": "Import file …"
   },
   "exportFile": {
-    "message": "Export"
-  },
-  "setupApplied": {
-    "message": "Setup “$NAME$” applied.",
-    "placeholders": {
-      "NAME": {
-        "content": "$1",
-        "example": "Katharina"
-      }
-    }
-  },
-  "setupAppliedFile": {
-    "message": "Settings from the file applied."
-  },
-  "setupAppliedInfo": {
-    "message": "Set up from “$NAME$” on $DATE$.",
-    "placeholders": {
-      "NAME": {
-        "content": "$1",
-        "example": "Katharina"
-      },
-      "DATE": {
-        "content": "$2",
-        "example": "12/18/2026"
-      }
-    }
-  },
-  "setupAppliedFileInfo": {
-    "message": "Set up from a file on $DATE$.",
-    "placeholders": {
-      "DATE": {
-        "content": "$1",
-        "example": "12/18/2026"
-      }
-    }
-  },
-  "setupReady": {
-    "message": "Setup “$NAME$” selected. Confirm with “Apply”; this replaces all settings of this profile.",
-    "placeholders": {
-      "NAME": {
-        "content": "$1",
-        "example": "Katharina"
-      }
-    }
-  },
-  "setupFileLoaded": {
-    "message": "File loaded. Pick the profile and confirm with “Apply”."
+    "message": "Export saved settings"
   },
   "errSetupUnknown": {
     "message": "The administration has no setup of this name. Was the setup script run?"
@@ -492,9 +447,207 @@
     }
   },
   "errSetupFile": {
-    "message": "This file is not a Profile Lock setup."
+    "message": "This file is not a Profile Lock setup. Nothing was loaded."
   },
   "errExport": {
-    "message": "Export failed."
+    "message": "Export failed. Try again; if it keeps failing, restart Brave."
+  },
+  "setupPickLabel": {
+    "message": "Setup"
+  },
+  "setupPickPlaceholder": {
+    "message": "Choose a setup …"
+  },
+  "setupConfirmText": {
+    "message": "“$SRC$” replaces all settings and PINs of this Brave profile at once. First check in the Brave profile menu (top right) that this window belongs to the right profile.",
+    "placeholders": {
+      "SRC": {
+        "content": "$1",
+        "example": "Katharina (from office.json)"
+      }
+    }
+  },
+  "setupConfirmDirty": {
+    "message": "Unsaved changes on this page will be lost."
+  },
+  "setupDo": {
+    "message": "Replace"
+  },
+  "setupCancel": {
+    "message": "Cancel"
+  },
+  "setupAppliedNow": {
+    "message": "“$SRC$” applied. The settings above show the new state.",
+    "placeholders": {
+      "SRC": {
+        "content": "$1",
+        "example": "Katharina (administration setup)"
+      }
+    }
+  },
+  "setupHistAdmin": {
+    "message": "Last set up from the setup “$NAME$” on $DATE$.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "DATE": {
+        "content": "$2",
+        "example": "12/18/26, 10:15 AM"
+      }
+    }
+  },
+  "setupHistFileNamed": {
+    "message": "Last set up from “$NAME$” in the file $FILE$ on $DATE$.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "FILE": {
+        "content": "$2",
+        "example": "office.json"
+      },
+      "DATE": {
+        "content": "$3",
+        "example": "12/18/26, 10:15 AM"
+      }
+    }
+  },
+  "setupHistFile": {
+    "message": "Last set up from the file $FILE$ on $DATE$.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "profile-lock-katharina.json"
+      },
+      "DATE": {
+        "content": "$2",
+        "example": "12/18/26, 10:15 AM"
+      }
+    }
+  },
+  "setupWaiting": {
+    "message": "Waiting for the administration setup “$NAME$” …",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "errSetupMissing": {
+    "message": "The setup “$NAME$” has not arrived. Close Brave completely (also in the notification area), open it again and repeat opening the profiles.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupFileLoadedOne": {
+    "message": "$FILE$ loaded. Use “Apply …” to apply it to this Brave profile.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "profile-lock-katharina.json"
+      }
+    }
+  },
+  "setupFileLoadedMany": {
+    "message": "$FILE$ loaded ($N$ setups). Choose the setup for this Brave profile.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "office.json"
+      },
+      "N": {
+        "content": "$2",
+        "example": "3"
+      }
+    }
+  },
+  "errSetupJson": {
+    "message": "$FILE$ is not a valid JSON file. Nothing was loaded.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "office.json"
+      }
+    }
+  },
+  "errSetupEmpty": {
+    "message": "The file has no profiles."
+  },
+  "errSetupName": {
+    "message": "A profile in the file has no name."
+  },
+  "errSetupDuplicate": {
+    "message": "The name “$NAME$” appears twice in the file.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Office"
+      }
+    }
+  },
+  "errSetupEntry": {
+    "message": "“$NAME$”: field “$F$” is invalid. Nothing was loaded.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "F": {
+        "content": "$2",
+        "example": "idleMin"
+      }
+    }
+  },
+  "errSetupEntryLine": {
+    "message": "“$NAME$”: field “$F$”, entry $L$ is invalid. Nothing was loaded.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "F": {
+        "content": "$2",
+        "example": "allowList"
+      },
+      "L": {
+        "content": "$3",
+        "example": "2"
+      }
+    }
+  },
+  "errSetupInvalidLine": {
+    "message": "The setup is invalid (field “$F$”, entry $L$). Nothing was changed.",
+    "placeholders": {
+      "F": {
+        "content": "$1",
+        "example": "allowList"
+      },
+      "L": {
+        "content": "$2",
+        "example": "2"
+      }
+    }
+  },
+  "errSetupSize": {
+    "message": "$FILE$ is too large for a setup.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "office.json"
+      }
+    }
+  },
+  "exportStarted": {
+    "message": "Export started: choose where to save it. The file holds the saved state of this profile."
+  },
+  "exportDirty": {
+    "message": "Unsaved changes are not included."
   }
 }

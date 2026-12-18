@@ -110,8 +110,11 @@ a { color: var(--link); }
 .settings-card.is-disabled .settings-card-title { color: var(--text-secondary); }
 .settings-card.is-stacked { flex-direction: column; align-items: stretch; gap: var(--space-2); }
 .setup-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.setup-row select { flex: 1 1 220px; max-width: 320px; }
-.setup-spacer { flex: 1 1 0; }
+.setup-row select { flex: 1 1 240px; max-width: 420px; }
+.settings-card-hist { font-size: var(--font-size-xs); color: var(--text-secondary); }
+.setup-confirm { border: 1px solid var(--row-edge); border-radius: var(--radius-md, 8px); padding: var(--space-3); background: var(--bg-body); display: grid; gap: var(--space-2); }
+.setup-confirm p { margin: 0; font-size: var(--font-size-sm); }
+.setup-confirm p:focus { outline: none; }
 .textarea { height: auto; min-height: 96px; padding: var(--space-2) var(--space-3); resize: vertical; font-family: var(--font-mono, Consolas, monospace); font-size: var(--font-size-sm); line-height: 1.5; }
 .settings-card.is-disabled .textarea { opacity: 0.45; }
 .settings-card-note { font-size: var(--font-size-xs); color: var(--danger-text); }

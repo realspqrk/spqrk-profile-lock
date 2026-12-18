@@ -137,7 +137,10 @@ function editTargets(fn) {
   return run;
 }
 const rememberTarget = (tabId, url) => {
-  if (!RESTORE_SCHEMES.test(url || '') || isLockPage(url)) return Promise.resolve();
+  // Web and browser pages, and this extension's own settings page (a setup link opened while
+  // locked must come back after the PIN); no other extension pages.
+  const ownSettings = (url || '').startsWith(chrome.runtime.getURL('pages/options.html'));
+  if ((!RESTORE_SCHEMES.test(url || '') && !ownSettings) || isLockPage(url)) return Promise.resolve();
   // Keep the owner's page, not what someone typed while locked.
   return editTargets((targets) => (targets[tabId] ? false : void (targets[tabId] = url)));
 };
@@ -438,7 +441,7 @@ function saveSettings(p, sender, apply = null) {
       cfg.lock = { enabled: s.lockEnabled, pin: await pinOf(s.profilePin), idleMin: s.idleMin };
       cfg.adminPin = await pinOf(s.adminPin);
       cfg.downloads = { block: s.blockDownloads, windowAllowed: s.windowAllowed, windowMin: s.windowMin, allow: s.allowList };
-      cfg.setup = { name: apply.name || '', at: Date.now() };
+      cfg.setup = { name: apply.name || '', source: apply.source, file: apply.file || '', at: Date.now() };
       p = {};
     }
 
@@ -502,8 +505,10 @@ async function setupInfo(sender) {
 }
 async function applySetup(m, sender) {
   if (!fromSettingsPage(sender)) return { ok: false, error: 'settingsLocked' };
-  let name = '', spec = m.spec;
+  let name = typeof m.label === 'string' ? m.label.slice(0, 80) : '', spec = m.spec, source = 'file';
+  const file = typeof m.file === 'string' ? m.file.slice(0, 120) : '';
   if (typeof m.name === 'string') {
+    source = 'admin';
     const all = await managedSetups();
     if (!Object.hasOwn(all, m.name)) return { ok: false, error: 'setupUnknown' };
     name = m.name;
@@ -511,7 +516,7 @@ async function applySetup(m, sender) {
   }
   const c = checkSetup(spec);
   if (!c.ok) return { ok: false, error: 'setupInvalid', field: c.field, line: c.line };
-  return saveSettings({}, sender, { name, setup: c.setup });
+  return saveSettings({}, sender, { name, source, file: source === 'file' ? file : '', setup: c.setup });
 }
 // The export file is saved by the worker itself, from a one-time data: URL that the download
 // guard lets through (the guard would otherwise cancel it like any other download).

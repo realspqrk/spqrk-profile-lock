@@ -70,15 +70,22 @@
       <div class="settings-card-control"><input class="input is-pin" id="adminPin" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" data-i18n-aria="cardAdminTitle"><button type="button" class="btn btn-danger" id="removeAdminPin" data-i18n="removeAdminPin" hidden></button></div>
     </div>
     <div class="settings-card is-stacked" id="setupCard">
-      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardSetupTitle"></span><span class="settings-card-desc" id="setupDesc" data-i18n="cardSetupDesc"></span><span class="settings-card-note" id="setupApplied" hidden></span></div>
+      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardSetupTitle"></span><span class="settings-card-desc" id="setupDesc" data-i18n="cardSetupDesc"></span><span class="settings-card-hist" id="setupApplied" hidden></span></div>
+      <div class="setup-row" id="setupPickRow" hidden>
+        <label class="sr-only" for="setupPick" data-i18n="setupPickLabel"></label>
+        <select class="input" id="setupPick"></select>
+        <button type="button" class="btn" id="setupApply" data-i18n="setupApply" disabled></button>
+      </div>
+      <div class="setup-confirm" id="setupConfirm" role="group" aria-labelledby="setupConfirmText" hidden>
+        <p id="setupConfirmText" tabindex="-1"></p>
+        <div class="setup-row"><button type="button" class="btn btn-danger" id="setupDo" data-i18n="setupDo"></button><button type="button" class="btn" id="setupCancel" data-i18n="setupCancel"></button></div>
+      </div>
       <div class="setup-row">
-        <select class="input" id="setupPick" data-i18n-aria="cardSetupTitle" hidden></select>
-        <button type="button" class="btn" id="setupApply" data-i18n="setupApply" hidden></button>
-        <span class="setup-spacer"></span>
         <button type="button" class="btn" id="importBtn" data-i18n="importFile"></button>
         <button type="button" class="btn" id="exportBtn" data-i18n="exportFile"></button>
         <input type="file" id="importFile" accept=".json,application/json" hidden>
       </div>
+      <p class="msg is-info" id="setupMsg" role="status" aria-live="polite"></p>
     </div>
     <div class="settings-card">
       <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardResetTitle"></span><span class="settings-card-desc" data-i18n="cardResetDesc"></span></div>

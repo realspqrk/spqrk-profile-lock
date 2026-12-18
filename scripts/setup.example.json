@@ -1,6 +1,7 @@
 {
   "format": "spqrk-profile-lock-setup",
-  "extensionId": "abcdefghijklmnopabcdefghijklmnop",
+  "comment": "Example. Replace extensionId, names, PINs and sites; every Brave profile of the PC must be in profiles or unmanagedProfiles.",
+  "extensionId": "PASTE-THE-32-LETTER-STORE-ID-HERE",
   "browser": { "blockDangerousDownloads": true, "allowNewProfiles": false, "keepBraveExtras": false },
   "defaults": { "adminPin": "908172", "blockDownloads": true, "allowList": ["labor.example.at"] },
   "profiles": [
@@ -16,6 +17,7 @@
       "allowList": ["labor.example.at", "https://portal.example.at/befunde/"]
     },
     { "name": "Praxis", "braveProfile": "Praxis", "label": "Praxis" },
-    { "name": "Empfang", "braveProfile": "Rezeption", "label": "Empfang", "windowAllowed": true, "windowMin": 5 }
-  ]
+    { "name": "Empfang", "braveProfile": "Rezeption", "label": "Empfang" }
+  ],
+  "unmanagedProfiles": ["Gerhard"]
 }

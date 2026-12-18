@@ -392,10 +392,10 @@
     "message": "Einrichtung"
   },
   "cardSetupDesc": {
-    "message": "Übernimmt alle Einstellungen und PINs auf einmal: aus einer Vorlage der Verwaltung (Einrichtungs-Skript) oder aus einer Datei. Der Export enthält die PINs nur als Hash; die Datei trotzdem so vertraulich behandeln wie die PINs."
+    "message": "Übernimmt alle Einstellungen und PINs dieses Brave-Profils auf einmal: aus einer Vorlage der Verwaltung (Einrichtungs-Skript) oder aus einer Datei. Wirkt sofort, ohne Speichern. Exportierte Dateien enthalten die PINs nur als Hash; trotzdem vertraulich behandeln."
   },
   "setupFromAdmin": {
-    "message": "$NAME$ (Verwaltung)",
+    "message": "$NAME$ (Vorlage der Verwaltung)",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -404,16 +404,20 @@
     }
   },
   "setupFromFile": {
-    "message": "$NAME$ (Datei)",
+    "message": "$NAME$ (aus $FILE$)",
     "placeholders": {
       "NAME": {
         "content": "$1",
         "example": "Katharina"
+      },
+      "FILE": {
+        "content": "$2",
+        "example": "praxis.json"
       }
     }
   },
   "setupFileSingle": {
-    "message": "Datei „$FILE$“",
+    "message": "Datei $FILE$",
     "placeholders": {
       "FILE": {
         "content": "$1",
@@ -422,62 +426,13 @@
     }
   },
   "setupApply": {
-    "message": "Übernehmen"
-  },
-  "confirmSetup": {
-    "message": "Wirklich alles ersetzen?"
+    "message": "Übernehmen …"
   },
   "importFile": {
     "message": "Datei importieren …"
   },
   "exportFile": {
-    "message": "Exportieren"
-  },
-  "setupApplied": {
-    "message": "Vorlage „$NAME$“ übernommen.",
-    "placeholders": {
-      "NAME": {
-        "content": "$1",
-        "example": "Katharina"
-      }
-    }
-  },
-  "setupAppliedFile": {
-    "message": "Einstellungen aus der Datei übernommen."
-  },
-  "setupAppliedInfo": {
-    "message": "Eingerichtet aus der Vorlage „$NAME$“ am $DATE$.",
-    "placeholders": {
-      "NAME": {
-        "content": "$1",
-        "example": "Katharina"
-      },
-      "DATE": {
-        "content": "$2",
-        "example": "18.12.2026"
-      }
-    }
-  },
-  "setupAppliedFileInfo": {
-    "message": "Eingerichtet aus einer Datei am $DATE$.",
-    "placeholders": {
-      "DATE": {
-        "content": "$1",
-        "example": "18.12.2026"
-      }
-    }
-  },
-  "setupReady": {
-    "message": "Vorlage „$NAME$“ ausgewählt. Mit „Übernehmen“ bestätigen; das ersetzt alle Einstellungen dieses Profils.",
-    "placeholders": {
-      "NAME": {
-        "content": "$1",
-        "example": "Katharina"
-      }
-    }
-  },
-  "setupFileLoaded": {
-    "message": "Datei geladen. Profil auswählen und mit „Übernehmen“ bestätigen."
+    "message": "Gespeicherte Einstellungen exportieren"
   },
   "errSetupUnknown": {
     "message": "Diese Vorlage gibt es in der Verwaltung nicht. Wurde das Einrichtungs-Skript ausgeführt?"
@@ -492,9 +447,207 @@
     }
   },
   "errSetupFile": {
-    "message": "Die Datei ist keine Profile-Lock-Einrichtung."
+    "message": "Die Datei ist keine Profile-Lock-Einrichtung. Nichts wurde geladen."
   },
   "errExport": {
-    "message": "Export nicht möglich."
+    "message": "Export nicht möglich. Erneut versuchen; klappt es nicht, Brave neu starten."
+  },
+  "setupPickLabel": {
+    "message": "Vorlage"
+  },
+  "setupPickPlaceholder": {
+    "message": "Vorlage wählen …"
+  },
+  "setupConfirmText": {
+    "message": "„$SRC$“ ersetzt sofort alle Einstellungen und PINs dieses Brave-Profils. Vorher im Brave-Profilmenü (oben rechts) prüfen, ob dieses Fenster zum richtigen Profil gehört.",
+    "placeholders": {
+      "SRC": {
+        "content": "$1",
+        "example": "Katharina (aus praxis.json)"
+      }
+    }
+  },
+  "setupConfirmDirty": {
+    "message": "Ungespeicherte Änderungen auf dieser Seite gehen dabei verloren."
+  },
+  "setupDo": {
+    "message": "Ersetzen"
+  },
+  "setupCancel": {
+    "message": "Abbrechen"
+  },
+  "setupAppliedNow": {
+    "message": "„$SRC$“ übernommen. Die Einstellungen oben zeigen den neuen Stand.",
+    "placeholders": {
+      "SRC": {
+        "content": "$1",
+        "example": "Katharina (Vorlage der Verwaltung)"
+      }
+    }
+  },
+  "setupHistAdmin": {
+    "message": "Zuletzt eingerichtet aus der Vorlage „$NAME$“ am $DATE$.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "DATE": {
+        "content": "$2",
+        "example": "18.12.26, 10:15"
+      }
+    }
+  },
+  "setupHistFileNamed": {
+    "message": "Zuletzt eingerichtet aus „$NAME$“ in der Datei $FILE$ am $DATE$.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "FILE": {
+        "content": "$2",
+        "example": "praxis.json"
+      },
+      "DATE": {
+        "content": "$3",
+        "example": "18.12.26, 10:15"
+      }
+    }
+  },
+  "setupHistFile": {
+    "message": "Zuletzt eingerichtet aus der Datei $FILE$ am $DATE$.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "profile-lock-katharina.json"
+      },
+      "DATE": {
+        "content": "$2",
+        "example": "18.12.26, 10:15"
+      }
+    }
+  },
+  "setupWaiting": {
+    "message": "Warte auf die Vorlage „$NAME$“ der Verwaltung …",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "errSetupMissing": {
+    "message": "Die Vorlage „$NAME$“ ist nicht angekommen. Brave ganz schließen (auch im Infobereich), wieder öffnen und das Öffnen der Profile wiederholen.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupFileLoadedOne": {
+    "message": "$FILE$ geladen. Mit „Übernehmen …“ auf dieses Brave-Profil anwenden.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "profile-lock-katharina.json"
+      }
+    }
+  },
+  "setupFileLoadedMany": {
+    "message": "$FILE$ geladen ($N$ Vorlagen). Die Vorlage für dieses Brave-Profil wählen.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "praxis.json"
+      },
+      "N": {
+        "content": "$2",
+        "example": "3"
+      }
+    }
+  },
+  "errSetupJson": {
+    "message": "$FILE$ ist keine gültige JSON-Datei. Nichts wurde geladen.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "praxis.json"
+      }
+    }
+  },
+  "errSetupEmpty": {
+    "message": "Die Datei enthält keine Profile."
+  },
+  "errSetupName": {
+    "message": "Ein Profil in der Datei hat keinen Namen."
+  },
+  "errSetupDuplicate": {
+    "message": "Der Name „$NAME$“ kommt in der Datei doppelt vor.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Praxis"
+      }
+    }
+  },
+  "errSetupEntry": {
+    "message": "„$NAME$“: Feld „$F$“ ist ungültig. Nichts wurde geladen.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "F": {
+        "content": "$2",
+        "example": "idleMin"
+      }
+    }
+  },
+  "errSetupEntryLine": {
+    "message": "„$NAME$“: Feld „$F$“, Eintrag $L$ ist ungültig. Nichts wurde geladen.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "F": {
+        "content": "$2",
+        "example": "allowList"
+      },
+      "L": {
+        "content": "$3",
+        "example": "2"
+      }
+    }
+  },
+  "errSetupInvalidLine": {
+    "message": "Die Vorlage ist ungültig (Feld „$F$“, Eintrag $L$). Nichts wurde geändert.",
+    "placeholders": {
+      "F": {
+        "content": "$1",
+        "example": "allowList"
+      },
+      "L": {
+        "content": "$2",
+        "example": "2"
+      }
+    }
+  },
+  "errSetupSize": {
+    "message": "$FILE$ ist zu groß für eine Einrichtung.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "praxis.json"
+      }
+    }
+  },
+  "exportStarted": {
+    "message": "Export gestartet: Speicherort im Dialog wählen. Die Datei enthält den gespeicherten Stand dieses Profils."
+  },
+  "exportDirty": {
+    "message": "Ungespeicherte Änderungen sind nicht enthalten."
   }
 }

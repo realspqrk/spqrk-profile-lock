@@ -17,8 +17,13 @@ export const FILE_FORMAT = 'spqrk-profile-lock-setup';
 const SETUP_DEFAULTS = { label: '', lockEnabled: false, idleMin: 5, blockDownloads: false, windowAllowed: false, windowMin: 10, allowList: [] };
 const KEYS = new Set([...Object.keys(SETUP_DEFAULTS), 'profilePin', 'adminPin']);
 
-const isRecord = (r) => !!r && typeof r === 'object' && /^[0-9a-f]{32}$/.test(r.salt) && /^[0-9a-f]{64}$/.test(r.hash)
-  && Number.isInteger(r.iter) && r.iter >= 100000 && r.iter <= 2000000;
+export const ITER_MIN = 100000;
+export const ITER_MAX = 2000000;
+// Strict types: a one-element array would pass a regex test by coercion and break checkPin.
+const isRecord = (r) => !!r && typeof r === 'object' && !Array.isArray(r)
+  && typeof r.salt === 'string' && /^[0-9a-f]{32}$/.test(r.salt)
+  && typeof r.hash === 'string' && /^[0-9a-f]{64}$/.test(r.hash)
+  && Number.isInteger(r.iter) && r.iter >= ITER_MIN && r.iter <= ITER_MAX;
 
 /**
  * Checks a setup. Returns { ok: true, setup } with every field filled in and PINs as
@@ -55,21 +60,35 @@ export function exportSetup(cfg) {
 }
 
 /**
- * Reads a setup file: either one profile { format, profile } or a whole office
+ * Reads a setup file: either one profile { format, profile } (an export) or a whole office
  * { format, defaults?, profiles: [ { name, ... } ] } as profile-lock-setup.ps1 takes it.
- * Returns { ok: true, setups: [{ name, spec }] } or { ok: false }.
+ * Every entry is checked here, so a bad file is refused before anything can be applied.
+ * Returns { ok: true, setups: [{ name, spec }] } or { ok: false, reason, name?, field?, line? }
+ * with reason json | format | empty | name | duplicate | invalid.
  */
 export function readSetupFile(text) {
   let j;
-  try { j = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch { return { ok: false }; }
-  if (!j || j.format !== FILE_FORMAT) return { ok: false };
-  if (j.profile && typeof j.profile === 'object') return { ok: true, setups: [{ name: '', spec: j.profile }] };
-  if (!Array.isArray(j.profiles) || !j.profiles.length) return { ok: false };
-  const setups = [];
-  for (const p of j.profiles) {
-    if (!p || typeof p.name !== 'string' || !p.name.trim()) return { ok: false };
-    const { name, braveProfile, ...rest } = p; // braveProfile only tells the script where to open it
-    setups.push({ name: name.trim(), spec: { ...(j.defaults || {}), ...rest } });
+  try { j = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch { return { ok: false, reason: 'json' }; }
+  if (!j || typeof j !== 'object' || j.format !== FILE_FORMAT) return { ok: false, reason: 'format' };
+  let setups;
+  if (j.profile && typeof j.profile === 'object' && !Array.isArray(j.profile)) setups = [{ name: '', spec: j.profile }];
+  else {
+    if (!Array.isArray(j.profiles) || !j.profiles.length) return { ok: false, reason: 'empty' };
+    const defaults = j.defaults && typeof j.defaults === 'object' && !Array.isArray(j.defaults) ? j.defaults : {};
+    setups = [];
+    const seen = new Set();
+    for (const p of j.profiles) {
+      if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !p.name.trim()) return { ok: false, reason: 'name' };
+      const name = p.name.trim();
+      if (seen.has(name.toLowerCase())) return { ok: false, reason: 'duplicate', name };
+      seen.add(name.toLowerCase());
+      const { name: _n, braveProfile: _b, ...rest } = p; // braveProfile only tells the script where to open it
+      setups.push({ name, spec: { ...defaults, ...rest } });
+    }
+  }
+  for (const s of setups) {
+    const c = checkSetup(s.spec);
+    if (!c.ok) return { ok: false, reason: 'invalid', name: s.name, field: c.field, line: c.line };
   }
   return { ok: true, setups };
 }

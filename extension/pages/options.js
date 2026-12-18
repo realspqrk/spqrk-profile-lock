@@ -9,10 +9,15 @@ fill($('idleMin'), IDLE);
 fill($('windowMin'), WINDOW);
 $('version').textContent = 'v' + chrome.runtime.getManifest().version;
 
-// "?setup=<name>": opened by scripts/profile-lock-setup.ps1. Taken out of the address at
-// once (a reload must not apply it again) and handled when the settings are open.
-let pendingSetup = new URLSearchParams(location.search).get('setup');
-if (pendingSetup !== null) history.replaceState(null, '', location.pathname);
+// "?setup=<name>": opened by scripts/profile-lock-setup.ps1. Moved out of the address at once
+// into this tab's session storage, which survives the lock page (a locked profile shows it
+// first and brings this page back after the PIN), and handled when the settings are open.
+{
+  const q = new URLSearchParams(location.search).get('setup');
+  if (q !== null) { sessionStorage.setItem('pendingSetup', q); history.replaceState(null, '', location.pathname); }
+}
+let pendingSetup = sessionStorage.getItem('pendingSetup');
+function donePending() { pendingSetup = null; sessionStorage.removeItem('pendingSetup'); }
 
 // The worker grants settings to this page only while this port is open: closing or
 // reloading the tab ends the grant. Pings keep the worker awake while the page is open.
@@ -91,7 +96,7 @@ async function render(s) {
   $('settings').hidden = !open;
   clearTimeout(expiry);
   disarmReset();
-  disarmSetup();
+  closeConfirm();
   if (!open) {
     for (const id of ['profilePin', 'adminPin']) $(id).value = '';
     const admin = state.settings.guard === 'admin';
@@ -130,7 +135,6 @@ async function render(s) {
   dirty = false;
   setState('clean');
   base = readFields();
-  await loadSetups(state);
   pinRev = state.pinRev;
   const d = draft;
   draft = null; // consumed once, whatever happens next
@@ -139,6 +143,7 @@ async function render(s) {
     recomputeDirty();
     if (d.pinCleared) say(t('pinReenter'), 'info');
   }
+  await loadSetups(state); // last: applying a setup renders the page again
 }
 function syncEnabled() {
   const block = $('blockDownloads').checked;
@@ -262,73 +267,129 @@ $('reset').onclick = async () => {
 };
 
 // ---------- setup: templates from the administration, import, export ----------
-let fileSetups = []; // from the last imported file: [{ name, spec }]
+// Feedback stays in the setup card (neutral, errors red); applying acts at once, without Save.
+const setupSay = (text, error = false) => { $('setupMsg').textContent = text; $('setupMsg').className = 'msg' + (error ? '' : ' is-info'); };
+const fmtWhen = (ms) => new Date(ms).toLocaleString(chrome.i18n.getUILanguage(), { dateStyle: 'short', timeStyle: 'short' });
+let adminNames = [];
+let fileSetups = []; // entries of the last imported file, all checked: [{ name, spec }]
 let fileName = '';
-async function loadSetups(state) {
-  const info = await send({ type: 'setupInfo' }).catch(() => null);
-  const names = info?.ok ? info.names : [];
-  const opts = names.map((n) => new Option(t('setupFromAdmin', [n]), 'm:' + n));
-  fileSetups.forEach((f, i) => opts.push(new Option(f.name ? t('setupFromFile', [f.name]) : t('setupFileSingle', [fileName]), 'f:' + i)));
+let lastState = null;
+let waitUntil = 0;
+let waitTimer = 0;
+
+function fillPick() {
   const keep = $('setupPick').value;
+  const opts = [new Option(t('setupPickPlaceholder'), '')];
+  for (const n of adminNames) opts.push(new Option(t('setupFromAdmin', [n]), 'm:' + n));
+  fileSetups.forEach((f, i) => opts.push(new Option(f.name ? t('setupFromFile', [f.name, fileName]) : t('setupFileSingle', [fileName]), 'f:' + i)));
   $('setupPick').replaceChildren(...opts);
-  if (opts.some((o) => o.value === keep)) $('setupPick').value = keep;
-  $('setupPick').hidden = $('setupApply').hidden = !opts.length;
-  const applied = info?.applied;
-  $('setupApplied').hidden = !applied;
-  if (applied) $('setupApplied').textContent = applied.name ? t('setupAppliedInfo', [applied.name, fmtDate(applied.at)]) : t('setupAppliedFileInfo', [fmtDate(applied.at)]);
-  if (pendingSetup !== null) {
-    const name = pendingSetup;
-    pendingSetup = null;
-    if (!names.includes(name)) { say(t('errSetupUnknown')); return; }
-    $('setupPick').value = 'm:' + name;
-    // A profile without any PIN is open to everyone anyway: set it up right away. One that
-    // has a PIN needs the admin to confirm, after the PIN, with "Übernehmen".
-    if (!state.settings.guard) await applyPicked();
-    else { say(t('setupReady', [name]), 'info'); $('setupApply').focus(); }
-  }
+  $('setupPick').value = opts.some((o) => o.value === keep) ? keep : '';
+  $('setupPickRow').hidden = opts.length === 1;
+  syncPick();
 }
-const fmtDate = (ms) => new Date(ms).toLocaleDateString(chrome.i18n.getUILanguage());
+function syncPick() { $('setupApply').disabled = !$('setupPick').value; }
+async function loadSetups(state) {
+  lastState = state;
+  const info = await send({ type: 'setupInfo' }).catch(() => null);
+  adminNames = info?.ok ? info.names : [];
+  fillPick();
+  const a = info?.applied;
+  $('setupApplied').hidden = !a;
+  if (a) {
+    $('setupApplied').textContent = a.source === 'admin' ? t('setupHistAdmin', [a.name, fmtWhen(a.at)])
+      : a.name ? t('setupHistFileNamed', [a.name, a.file || '?', fmtWhen(a.at)]) : t('setupHistFile', [a.file || '?', fmtWhen(a.at)]);
+  }
+  if (pendingSetup !== null) await handlePending(state);
+}
+// The script's link: a profile without any PIN takes the setup at once (it is open to
+// everyone anyway); one with a PIN shows the confirmation after the PIN gate.
+async function handlePending(state) {
+  const name = pendingSetup;
+  if (!adminNames.includes(name)) {
+    // Brave may not have read the policy yet: wait a little before calling it missing.
+    if (!waitUntil) waitUntil = Date.now() + 60000;
+    if (Date.now() < waitUntil) {
+      setupSay(t('setupWaiting', [name]));
+      clearTimeout(waitTimer);
+      waitTimer = setTimeout(() => lastState?.settings.open && loadSetups(lastState), 3000);
+      return;
+    }
+    donePending();
+    setupSay(t('errSetupMissing', [name]), true);
+    return;
+  }
+  clearTimeout(waitTimer);
+  donePending();
+  $('setupPick').value = 'm:' + name;
+  syncPick();
+  if (!state.settings.guard) { await applyPicked(); return; }
+  openConfirm();
+  $('setupCard').scrollIntoView({ block: 'center' });
+}
+chrome.storage.onChanged.addListener((_c, area) => { if (area === 'managed' && lastState?.settings.open) loadSetups(lastState); });
+
+function openConfirm() {
+  const label = $('setupPick').selectedOptions[0]?.text || '';
+  $('setupConfirmText').textContent = t('setupConfirmText', [label]) + (dirty ? ' ' + t('setupConfirmDirty') : '');
+  $('setupConfirm').hidden = false;
+  $('setupConfirmText').focus();
+}
+function closeConfirm() { $('setupConfirm').hidden = true; }
+$('setupPick').addEventListener('change', () => { closeConfirm(); syncPick(); setupSay(''); });
+$('setupApply').onclick = () => { if ($('setupPick').value) openConfirm(); };
+$('setupCancel').onclick = () => { closeConfirm(); $('setupApply').focus(); };
+$('setupDo').onclick = () => applyPicked();
 async function applyPicked() {
   const v = $('setupPick').value;
-  const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: fileSetups[Number(v.slice(2))]?.spec };
+  if (!v) return;
+  const label = $('setupPick').selectedOptions[0]?.text || '';
+  const f = fileSetups[Number(v.slice(2))];
+  const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: f?.spec, label: f?.name || '', file: fileName };
+  $('setupDo').disabled = true;
   const r = await send(m).catch(() => ({ ok: false, error: 'disconnected' }));
+  $('setupDo').disabled = false;
+  closeConfirm();
   if (!r.ok) {
-    say(r.error === 'setupInvalid' ? t('errSetupInvalid', [r.field || '?']) : errText(r.error));
+    setupSay(r.error === 'setupInvalid' ? (r.line ? t('errSetupInvalidLine', [r.field, String(r.line)]) : t('errSetupInvalid', [r.field || '?'])) : errText(r.error), true);
     return;
   }
   $('profilePin').value = ''; $('adminPin').value = ''; draft = null;
   await render(r.status);
-  setState('ok');
-  say('');
-  $('state').textContent = m.name ? t('setupApplied', [m.name]) : t('setupAppliedFile');
+  setState('clean');
+  setupSay(t('setupAppliedNow', [label]));
 }
-let setupArmed = false;
-let setupTimer = 0;
-function disarmSetup() { setupArmed = false; clearTimeout(setupTimer); $('setupApply').textContent = t('setupApply'); }
-$('setupApply').onclick = async () => {
-  if (!setupArmed) { setupArmed = true; $('setupApply').textContent = t('confirmSetup'); setupTimer = setTimeout(disarmSetup, 5000); return; }
-  disarmSetup();
-  await applyPicked();
-};
-$('setupPick').addEventListener('change', disarmSetup);
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = async () => {
   const file = $('importFile').files[0];
   $('importFile').value = '';
   if (!file) return;
-  const r = readSetupFile(file.size < 1_000_000 ? await file.text() : '');
-  if (!r.ok) { say(t('errSetupFile')); return; }
-  fileSetups = r.setups;
+  closeConfirm();
+  // A refused file also drops the previous one: nothing stale stays selectable.
+  fileSetups = [];
   fileName = file.name;
-  await loadSetups(await send({ type: 'status' }));
-  $('setupPick').value = 'f:0';
-  disarmSetup();
-  say(t('setupFileLoaded'), 'info');
+  const r = file.size > 1_000_000 ? { ok: false, reason: 'size' } : readSetupFile(await file.text());
+  if (!r.ok) {
+    fillPick();
+    const msgs = {
+      size: () => t('errSetupSize', [file.name]), json: () => t('errSetupJson', [file.name]), format: () => t('errSetupFile'),
+      empty: () => t('errSetupEmpty'), name: () => t('errSetupName'), duplicate: () => t('errSetupDuplicate', [r.name]),
+      invalid: () => (r.line ? t('errSetupEntryLine', [r.name || file.name, r.field, String(r.line)]) : t('errSetupEntry', [r.name || file.name, r.field || '?'])),
+    };
+    setupSay((msgs[r.reason] || msgs.format)(), true);
+    return;
+  }
+  fileSetups = r.setups;
+  fillPick();
+  // One entry (an export): select it. Several: the admin picks the one for this profile.
+  $('setupPick').value = fileSetups.length === 1 ? 'f:0' : '';
+  syncPick();
+  setupSay(fileSetups.length === 1 ? t('setupFileLoadedOne', [file.name]) : t('setupFileLoadedMany', [file.name, String(fileSetups.length)]));
   $('setupPick').focus();
 };
 $('exportBtn').onclick = async () => {
   const r = await send({ type: 'exportSettings', save: true }).catch(() => ({ ok: false, error: 'disconnected' }));
-  if (!r.ok) say(errText(r.error));
+  if (!r.ok) { setupSay(errText(r.error), true); return; }
+  setupSay(t('exportStarted') + (dirty ? ' ' + t('exportDirty') : ''));
 };
 
 // Keyboard focus scrolls controls clear of the sticky action bar, whatever its height.

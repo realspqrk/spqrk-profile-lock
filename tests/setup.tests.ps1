@@ -1,4 +1,4 @@
-# Tests profile-lock-setup.ps1 against scratch HKCU keys and a fake Brave "Local State".
+# Tests profile-lock-setup.ps1 against scratch HKCU keys and a fake Brave "User Data" folder.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\setup.tests.ps1
 $ErrorActionPreference = 'Stop'
 $script = Join-Path $PSScriptRoot '..\scripts\profile-lock-setup.ps1'
@@ -6,18 +6,23 @@ $check = Join-Path $PSScriptRoot 'setup-check.mjs'
 $tag = [guid]::NewGuid().ToString('N').Substring(0, 12)
 $base = "HKCU:\Software\SPQRK-Test\setup-$tag"   # unique per run; only this branch is deleted
 $root = "$base\Brave"
+$state = "$base\State"
 $id = 'abcdefghijklmnopabcdefghijklmnop'
 $key = "$root\3rdparty\extensions\$id\policy"
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "spqrk-setup-$tag"
 $ud = Join-Path $tmp 'ud'
 New-Item -ItemType Directory $ud -Force | Out-Null
-[IO.File]::WriteAllText((Join-Path $ud 'Local State'), '{"profile":{"info_cache":{"Default":{"name":"Gerhard"},"Profile 2":{"name":"Katharina"},"Profile 3":{"name":"Praxis"}}}}')
+function Set-Profiles([string]$Json) { [IO.File]::WriteAllText((Join-Path $ud 'Local State'), '{"profile":{"info_cache":' + $Json + '}}') }
+Set-Profiles '{"Default":{"name":"Gerhard"},"Profile 2":{"name":"Katharina"},"Profile 3":{"name":"Praxis"},"Profile 4":{"name":"Rezeption"}}'
+New-Item -ItemType Directory (Join-Path $ud "Profile 2\Extensions\$id") -Force | Out-Null   # installed there; Profile 3/4 not yet
 $fail = 0
-function Check([string]$Name, [bool]$Ok, [string]$Detail = '') { if ($Ok) { "PASS  $Name" } else { "FAIL  $Name $Detail"; $script:fail++ } }
+function Check([string]$Name, [bool]$Ok, [string]$Detail = '') { if ($Ok) { "PASS  $Name" } else { "FAIL  $Name  $Detail"; $script:fail++ } }
 function Write-Setup([string]$Json) { $f = Join-Path $tmp "s-$([guid]::NewGuid().ToString('N').Substring(0, 6)).json"; [IO.File]::WriteAllText($f, $Json, (New-Object Text.UTF8Encoding($true))); $f }
-function Run { & $script @args -RegistryRoot $root -UserDataDir $ud 3>$null 6>$null }
-function Fails([string]$Json, [string]$Pattern) { try { Run -SetupFile (Write-Setup $Json) | Out-Null; $false } catch { $_.Exception.Message -match $Pattern } }
+function Run { & $script @args -RegistryRoot $root -StateRoot $state -UserDataDir $ud -BraveExe 'C:\brave-test.exe' 3>$null 6>$null }
+# Runs and returns the error text (or '' when it passed); all output streams are kept to check for leaks.
+function Err { try { $out = Run @args *>&1 | Out-String; $script:lastOut = $out; '' } catch { $script:lastOut = $_.Exception.Message; $_.Exception.Message } }
 function Policy { (Get-ItemProperty $key -ErrorAction SilentlyContinue).profiles }
+$head = '{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","unmanagedProfiles":["Gerhard","Praxis","Rezeption"],"profiles":['
 
 $good = @'
 {
@@ -27,61 +32,109 @@ $good = @'
   "profiles": [
     { "name": "Katharina", "label": "Katharina \u00d6", "lockEnabled": true, "profilePin": "2468", "idleMin": 5, "windowAllowed": true, "windowMin": 10, "allowList": ["Labor.Example.at", "https://portal.example.at/befunde/"] },
     { "name": "Praxis", "label": "Praxis", "allowList": ["labor.example.at"] },
-    { "name": "Empfang", "braveProfile": "Rezeption", "label": "Empfang", "blockDownloads": false, "adminPin": null }
-  ]
+    { "name": "Empfang", "braveProfile": "Profile 4", "label": "Empfang", "blockDownloads": false, "adminPin": null }
+  ],
+  "unmanagedProfiles": ["Gerhard"]
 }
 '@
 
 try {
   $f = Write-Setup $good
-  $out = Run -SetupFile $f -DryRun | Out-String
-  Check 'dry run writes nothing' (-not (Test-Path $key))
-  Check 'dry run names the missing Brave profile' ($out -match 'No Brave profile found for: Rezeption')
+  $out = Run -Install -SetupFile $f -DryRun | Out-String
+  Check 'dry run writes nothing' (-not (Test-Path $root))
+  Check 'plan shows user, data folder and every setup with its folder' ($out -match 'Windows user: ' -and $out -match [regex]::Escape($ud) -and $out -match 'Katharina \(Profile 2\)' -and $out -match 'Profile 4 \(Profile 4\)')
+  Check 'plan shows PINs as set/-, never the PIN' ($out -match 'set' -and $out -notmatch '2468|908172')
+  Check 'plan names the unmanaged profile' ($out -match "Not managed \(as listed\): 'Gerhard' \(Default\)")
 
-  $out = Run -SetupFile $f -Open -DryRun | Out-String
-  Check 'open: one launch per found profile, by folder' ($out -match '--profile-directory="Profile 2" "chrome-extension://abcdefghijklmnopabcdefghijklmnop/pages/options.html\?setup=Katharina"' -and $out -match 'Profile 3' -and $out -notmatch 'setup=Empfang')
-
-  Run -SetupFile $f | Out-Null
+  Run -Install -SetupFile $f | Out-Null
   $raw = Policy
-  Check 'writes the profiles policy' ([bool]$raw)
+  Check 'install stores the setups' ([bool]$raw)
   Check 'no plain PIN in the policy' ($raw -notmatch '"2468"|"908172"')
   $pj = Join-Path $tmp 'policy.json'
   [IO.File]::WriteAllText($pj, $raw)
   $r = & node $check $pj 'Katharina=2468,908172' 'Praxis=,908172' 'Empfang=,' | ConvertFrom-Json
-  Check 'extension accepts every setup' ($r.Katharina.ok -and $r.Praxis.ok -and $r.Empfang.ok) ($r | ConvertTo-Json -Compress)
+  Check 'extension accepts every stored setup' ($r.Katharina.ok -and $r.Praxis.ok -and $r.Empfang.ok) ($r | ConvertTo-Json -Compress)
   Check 'PIN records verify with their PINs' ($r.Katharina.profilePinOk -and $r.Katharina.adminPinOk -and $r.Praxis.profilePinOk -and $r.Praxis.adminPinOk -and $r.Empfang.adminPinOk)
-  Check 'defaults apply, a profile overrides them' ($r.Praxis.block -eq $true -and $r.Empfang.block -eq $false -and $r.Empfang.adminPinOk)  # Empfang: "adminPin": null overrides the default -> no admin PIN
+  Check 'defaults apply, a profile overrides them ("adminPin": null = none)' ($r.Praxis.block -eq $true -and $r.Empfang.block -eq $false -and $r.Empfang.adminPinOk)
   Check 'allow list as the extension stores it' (($r.Katharina.allowList -join ' ') -eq 'labor.example.at https://portal.example.at/befunde/')
-  Check 'label keeps its umlaut' ($raw -match 'Katharina \u00d6|Katharina \\u00d6')
 
-  # A second run with new PINs replaces the setups.
-  Run -SetupFile (Write-Setup ($good -replace '"2468"', '"1357"')) | Out-Null
+  # Open: only where the extension is installed; the rest is opened plainly and reported.
+  $out = Run -Open -SetupFile $f -DryRun -AssumeNotElevated | Out-String
+  Check 'open: link for the installed profile' ($out -match '--profile-directory="Profile 2" "chrome-extension://abcdefghijklmnopabcdefghijklmnop/pages/options.html\?setup=Katharina"')
+  Check 'open: not-installed profiles reported, no link' ($out -match 'Profile 3".*not installed' -and $out -notmatch 'setup=Praxis' -and $out -match 'Requested: 1\s+Not ready: 2')
+  $out = Run -Open -SetupFile $f -DryRun -AssumeNotElevated -Only Katharina | Out-String
+  Check 'open -Only: just that setup' ($out -match 'setup=Katharina' -and $out -match '\(of 1\)')
+  Check 'open refuses -Only with an unknown name' ((Err -Open -SetupFile $f -DryRun -AssumeNotElevated -Only Nobody) -match "no setup 'Nobody'")
+
+  # A second install with new PINs replaces the setups.
+  Run -Install -SetupFile (Write-Setup ($good -replace '"2468"', '"1357"')) | Out-Null
   [IO.File]::WriteAllText($pj, (Policy))
   $r = & node $check $pj 'Katharina=1357,908172' | ConvertFrom-Json
-  Check 're-run replaces the setups' $r.Katharina.profilePinOk
+  Check 're-install replaces the setups' $r.Katharina.profilePinOk
 
   # An exported record (from the settings page) is taken as it is.
   $rec = '{"salt":"000102030405060708090a0b0c0d0e0f","iter":210000,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7"}'
-  Run -SetupFile (Write-Setup ('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","profiles":[{"name":"X","lockEnabled":true,"profilePin":' + $rec + '}]}')) | Out-Null
+  Run -Install -SetupFile (Write-Setup ($head + '{"name":"X","braveProfile":"Katharina","lockEnabled":true,"profilePin":' + $rec + '}]}')) | Out-Null
   [IO.File]::WriteAllText($pj, (Policy))
   $r = & node $check $pj 'X=1234' | ConvertFrom-Json
   Check 'exported PIN record kept and verifies' ($r.X.ok -and $r.X.profilePinOk)
 
-  Check 'refuses a wrong format' (Fails '{"format":"x","profiles":[]}' 'format')
-  Check 'refuses a missing extension ID' (Fails '{"format":"spqrk-profile-lock-setup","profiles":[{"name":"A"}]}' 'Extension ID')
-  $h = '{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","profiles":['
-  Check 'refuses a short PIN' (Fails ($h + '{"name":"A","profilePin":"12"}]}') "'profilePin' must be 4-12 digits")
-  Check 'refuses a lock without PIN' (Fails ($h + '{"name":"A","lockEnabled":true}]}') "needs a 'profilePin'")
-  Check 'refuses a download block without PIN' (Fails ($h + '{"name":"A","blockDownloads":true}]}') "needs an 'adminPin'")
-  Check 'refuses an unknown field' (Fails ($h + '{"name":"A","colour":"red"}]}') "unknown field 'colour'")
-  Check 'refuses an odd idle time' (Fails ($h + '{"name":"A","idleMin":7}]}') "'idleMin'")
-  Check 'refuses a fragment rule' (Fails ($h + '{"name":"A","allowList":["https://x.at/#/a"]}]}') "'allowList'")
-  Check 'refuses a duplicate name' (Fails ($h + '{"name":"A"},{"name":"A"}]}') 'twice')
-  Check 'a refused file changes nothing' ((Policy) -match '"X"')
+  # Refusals, all before any write: the policy still holds setup X afterwards.
+  $p1 = '{"name":"A","braveProfile":"Katharina"'
+  $cases = [ordered]@{
+    'broken JSON, no PIN in any output'      = @(('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","defaults":{"adminPin":"55667788" "x":1}}'), 'not valid JSON')
+    'wrong format'                           = @('{"format":"x","profiles":[]}', 'format')
+    'placeholder extension ID'               = @('{"format":"spqrk-profile-lock-setup","extensionId":"PASTE-THE-32-LETTER-STORE-ID-HERE","profiles":[{"name":"A"}]}', 'still the placeholder')
+    'missing profiles'                       = @('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '"}', 'needs "profiles"')
+    'unknown top-level field'                = @($head.Replace('"profiles":[', '"profile":{},"profiles":[') + $p1 + '}]}', "top-level field 'profile'")
+    'misspelt browser option'                = @($head.Replace('"profiles":[', '"browser":{"alowNewProfiles":true},"profiles":[') + $p1 + '}]}', "browser option 'alowNewProfiles'")
+    'browser option not boolean'             = @($head.Replace('"profiles":[', '"browser":{"allowNewProfiles":"yes"},"profiles":[') + $p1 + '}]}', 'must be true or false')
+    'short PIN'                              = @($head + $p1 + ',"profilePin":"12"}]}', "'profilePin' must be 4-12 digits")
+    'full-width digits'                      = @($head + $p1 + ',"profilePin":"\uff11\uff12\uff13\uff14"}]}', "'profilePin' must be 4-12 digits")
+    'PIN with a trailing newline'            = @($head + $p1 + ',"profilePin":"1234\n"}]}', "'profilePin' must be 4-12 digits")
+    'record with too few iterations'         = @($head + $p1 + ',"profilePin":{"salt":"000102030405060708090a0b0c0d0e0f","iter":42,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7"}}]}', 'exported PIN record')
+    'record with an array salt'              = @($head + $p1 + ',"profilePin":{"salt":["000102030405060708090a0b0c0d0e0f"],"iter":210000,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7"}}]}', 'exported PIN record')
+    'lock without PIN'                       = @($head + $p1 + ',"lockEnabled":true}]}', "needs a 'profilePin'")
+    'download block without PIN'             = @($head + $p1 + ',"blockDownloads":true}]}', "needs an 'adminPin'")
+    'unknown field'                          = @($head + $p1 + ',"colour":"red"}]}', "unknown field 'colour'")
+    'odd idle time'                          = @($head + $p1 + ',"idleMin":7}]}', "'idleMin'")
+    'allow list as text'                     = @($head + $p1 + ',"allowList":"labor.example.at"}]}', "'allowList' must be a list")
+    'fragment rule'                          = @($head + $p1 + ',"allowList":["ok.at","https://x.at/#/a"]}]}', "'allowList' entry 2")
+    'host with a path'                       = @($head + $p1 + ',"allowList":["lab.example.at/path"]}]}', "'allowList' entry 1")
+    'URL with a bad port'                    = @($head + $p1 + ',"allowList":["https://x.at:99999/"]}]}', "'allowList' entry 1")
+    'short IPv4'                             = @($head + $p1 + ',"allowList":["127.1"]}]}', "'allowList' entry 1")
+    'duplicate name (case)'                  = @($head + $p1 + '},{"name":"a","braveProfile":"Praxis"}]}', 'twice')
+    'missing Brave profile'                  = @($head + '{"name":"A","braveProfile":"Nobody"}]}', "No Brave profile 'Nobody'")
+    'two setups, one folder'                 = @($head.Replace('"Praxis",', '') + $p1 + '},{"name":"B","braveProfile":"Profile 2"}]}', "'Profile 2' is the target of several setups")
+    'a Brave profile left out'               = @(('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","profiles":[') + $p1 + '}]}', "neither set up nor listed")
+  }
+  foreach ($c in $cases.GetEnumerator()) {
+    $e = Err -Install -SetupFile (Write-Setup $c.Value[0])
+    Check "refuses: $($c.Key)" ($e -and $e -match [regex]::Escape($c.Value[1])) $e
+  }
+  Check 'refused files changed nothing' ((Policy) -match '"X"')
+  Check 'a JSON error never shows the file content' ($cases.Count -and ((Err -Install -SetupFile (Write-Setup $cases['broken JSON, no PIN in any output'][0])) -notmatch '55667788') -and $lastOut -notmatch '55667788')
+
+  # Same allow-list rules as the extension: each entry through both.
+  $entries = 'labor.example.at', '*.Labor.Example.at', 'https://portal.example.at/befunde/', 'https://x.at/export?', '127.0.0.1', 'localhost', 'm' + [char]0xfc + 'ller.at',
+    'lab.example.at/path', 'https://x.at/#/a', 'https://x.at:99999/', '127.1', '999.999.999.999', 'ftp://x.at/', 'nodot', 'a b.at', 'lab.at:8080', 'https://u:p@x.at/'
+  $mismatch = @()
+  foreach ($e in $entries) {
+    $ps = -not (Err -Install -DryRun -SetupFile (Write-Setup ($head + $p1 + ',"allowList":[' + (ConvertTo-Json $e) + ']}]}')))
+    $one = Join-Path $tmp 'one.json'
+    [IO.File]::WriteAllText($one, '{"A":{"allowList":[' + (ConvertTo-Json $e) + ']}}')
+    $js = (& node $check $one | ConvertFrom-Json).A.ok
+    if ($ps -ne $js) { $mismatch += "$e (script $ps, extension $js)" }
+  }
+  Check 'allow list: script and extension agree on every sample' (-not $mismatch.Count) ($mismatch -join '; ')
+
+  Check 'user scope refuses a browser section' ((Err -Install -SetupFile (Write-Setup ($head.Replace('"profiles":[', '"browser":{"keepBraveExtras":true},"profiles":[') + $p1 + '}]}')) -Scope User) -match 'Scope User cannot apply')
+  Set-Profiles '{"Default":{"name":"Gerhard"},"Profile 2":{"name":"Praxis"},"Profile 3":{"name":"Praxis"}}'
+  Check 'refuses an ambiguous display name' ((Err -Install -DryRun -SetupFile (Write-Setup ('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","unmanagedProfiles":["Gerhard","Profile 3"],"profiles":[{"name":"A","braveProfile":"Praxis"}]}'))) -match 'used by several folders')
+  Check 'a folder name settles it' (-not (Err -Install -DryRun -SetupFile (Write-Setup ('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","unmanagedProfiles":["Gerhard","Profile 3"],"profiles":[{"name":"A","braveProfile":"Profile 2"}]}'))))
 
   $st = Run -Status -ExtensionId $id | Out-String
-  Check 'status lists setups without hashes' ($st -match 'X\s+lock=True profilePIN=True' -and $st -notmatch '942eed' -and $st -match 'Profile 2 = Katharina')
-
+  Check 'status lists setups without hashes' ($st -match 'X\s+lock=True profilePIN=True' -and $st -notmatch '942eed')
   Run -Clear -ExtensionId $id | Out-Null
   Check 'clear removes the setups and empty keys' (-not (Test-Path "$root\3rdparty"))
 } finally {
