@@ -1,0 +1,251 @@
+{
+  "extName": {
+    "message": "Profile Lock – PIN für Browser-Profile"
+  },
+  "extDesc": {
+    "message": "Schützt ein Browser-Profil mit PIN und sperrt Downloads an gemeinsam genutzten PCs. Sperrt beim Neustart, bei Inaktivität und mit der Windows-Sperre."
+  },
+  "actionTitle": {
+    "message": "Profile Lock"
+  },
+  "actionTitleWindow": {
+    "message": "Profile Lock – Downloads offen"
+  },
+  "cmdLock": {
+    "message": "Dieses Profil jetzt sperren"
+  },
+  "brand": {
+    "message": "PROFILE LOCK"
+  },
+  "pinPlaceholder": {
+    "message": "PIN"
+  },
+  "lockTitle": {
+    "message": "Dieses Profil ist gesperrt"
+  },
+  "lockTitleNamed": {
+    "message": "$NAME$ ist gesperrt",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "lockSub": {
+    "message": "PIN eingeben, um fortzufahren."
+  },
+  "unlock": {
+    "message": "Entsperren"
+  },
+  "wrongPin": {
+    "message": "Falsche PIN."
+  },
+  "waitSecs": {
+    "message": "Zu viele Versuche. In $S$ s erneut versuchen.",
+    "placeholders": {
+      "s": {
+        "content": "$1"
+      }
+    }
+  },
+  "lockHint": {
+    "message": "Falsches Profil? Fenster schließen und im Profil-Menü das eigene Profil wählen."
+  },
+  "popStatusLocked": {
+    "message": "Gesperrt"
+  },
+  "popStatusUnlocked": {
+    "message": "Entsperrt"
+  },
+  "popStatusOff": {
+    "message": "Keine Profil-PIN"
+  },
+  "popLockNow": {
+    "message": "Jetzt sperren"
+  },
+  "popDownloads": {
+    "message": "Downloads"
+  },
+  "popDlBlocked": {
+    "message": "Gesperrt"
+  },
+  "popDlAllowed": {
+    "message": "Erlaubt"
+  },
+  "popDlOpenUntil": {
+    "message": "Offen bis $T$",
+    "placeholders": {
+      "t": {
+        "content": "$1"
+      }
+    }
+  },
+  "popOpenWindow": {
+    "message": "Downloads $M$ min erlauben",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      }
+    }
+  },
+  "popCloseWindow": {
+    "message": "Jetzt wieder sperren"
+  },
+  "popSettings": {
+    "message": "Einstellungen"
+  },
+  "popLockedHint": {
+    "message": "Zum Entsperren die PIN im Browser-Tab eingeben."
+  },
+  "popNotConfigured": {
+    "message": "Dieses Profil ist noch nicht geschützt."
+  },
+  "setTitle": {
+    "message": "Profile Lock"
+  },
+  "setSub": {
+    "message": "Die Einstellungen gelten nur für dieses Browser-Profil."
+  },
+  "setGateTitle": {
+    "message": "Einstellungen sind geschützt"
+  },
+  "setGateAdmin": {
+    "message": "Admin-PIN eingeben."
+  },
+  "setGateProfile": {
+    "message": "Profil-PIN eingeben."
+  },
+  "setGateOpen": {
+    "message": "Einstellungen öffnen"
+  },
+  "grpLock": {
+    "message": "Profilsperre"
+  },
+  "cardLockTitle": {
+    "message": "Profil mit PIN sperren"
+  },
+  "cardLockDesc": {
+    "message": "Jeder Tab zeigt den Sperrbildschirm, bis die PIN eingegeben ist. Nach einem Browser-Neustart immer gesperrt."
+  },
+  "cardLabelTitle": {
+    "message": "Name auf dem Sperrbildschirm"
+  },
+  "cardLabelDesc": {
+    "message": "Zum Beispiel die Person, der das Profil gehört."
+  },
+  "cardProfilePinTitle": {
+    "message": "Profil-PIN"
+  },
+  "cardProfilePinDescSet": {
+    "message": "Gesetzt. Zum Ändern eine neue eingeben."
+  },
+  "cardProfilePinDescNone": {
+    "message": "4–12 Ziffern. Für die Sperre nötig."
+  },
+  "cardIdleTitle": {
+    "message": "Bei Inaktivität sperren"
+  },
+  "cardIdleDesc": {
+    "message": "Sperrt außerdem mit der Windows-Bildschirmsperre und wenn das letzte Fenster des Profils geschlossen wird."
+  },
+  "minutes": {
+    "message": "$M$ min",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      }
+    }
+  },
+  "grpDownloads": {
+    "message": "Downloads"
+  },
+  "cardBlockTitle": {
+    "message": "Downloads sperren"
+  },
+  "cardBlockDesc": {
+    "message": "Jeder Download in diesem Profil wird abgebrochen. PDFs ansehen und drucken funktioniert weiter."
+  },
+  "cardWindowTitle": {
+    "message": "Downloads vorübergehend erlauben"
+  },
+  "cardWindowDesc": {
+    "message": "Downloads lassen sich mit der PIN kurz freischalten. Schließt von selbst, beim Sperren und beim Neustart."
+  },
+  "cardWindowMinTitle": {
+    "message": "Dauer"
+  },
+  "grpAdmin": {
+    "message": "Verwaltung"
+  },
+  "cardAdminTitle": {
+    "message": "Admin-PIN"
+  },
+  "cardAdminDescSet": {
+    "message": "Gesetzt. Schützt diese Einstellungen anstelle der Profil-PIN."
+  },
+  "cardAdminDescNone": {
+    "message": "Optional. Schützt diese Einstellungen, damit die Download-Sperre nicht vom Profil aus gelockert werden kann."
+  },
+  "cardResetTitle": {
+    "message": "Gesamten Schutz entfernen"
+  },
+  "cardResetDesc": {
+    "message": "Löscht PINs und Einstellungen dieses Profils."
+  },
+  "reset": {
+    "message": "Entfernen"
+  },
+  "remove": {
+    "message": "Entfernen"
+  },
+  "save": {
+    "message": "Speichern"
+  },
+  "saved": {
+    "message": "Gespeichert."
+  },
+  "lockSettings": {
+    "message": "Einstellungen schließen"
+  },
+  "errPinFormat": {
+    "message": "Eine PIN hat 4–12 Ziffern."
+  },
+  "errNeedProfilePin": {
+    "message": "Für die Sperre zuerst eine Profil-PIN setzen."
+  },
+  "errNeedGuardPin": {
+    "message": "Für die Download-Sperre braucht es eine PIN (Profil oder Admin), sonst kann sie jeder abschalten."
+  },
+  "errSettingsLocked": {
+    "message": "Die Einstellungen wurden geschlossen. Bitte PIN erneut eingeben."
+  },
+  "errLocked": {
+    "message": "Das Profil ist gesperrt."
+  },
+  "errNotAllowed": {
+    "message": "In diesem Profil nicht erlaubt."
+  },
+  "confirmReset": {
+    "message": "Wirklich entfernen?"
+  },
+  "notifyBlockedTitle": {
+    "message": "Download blockiert"
+  },
+  "notifyBlockedBody": {
+    "message": "$F$ wurde nicht gespeichert. Downloads sind in diesem Profil gesperrt.",
+    "placeholders": {
+      "f": {
+        "content": "$1"
+      }
+    }
+  },
+  "notifyWindowClosedTitle": {
+    "message": "Downloads wieder gesperrt"
+  },
+  "notifyWindowClosedBody": {
+    "message": "Das Download-Zeitfenster ist abgelaufen."
+  },
+  "footPrivacy": {
+    "message": "Alle Daten bleiben auf diesem Computer."
+  }
+}

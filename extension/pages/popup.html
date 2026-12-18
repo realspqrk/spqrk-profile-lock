@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Profile Lock</title>
+<link rel="stylesheet" href="../styles/tokens.css"><link rel="stylesheet" href="../styles/ui.css">
+<style>
+  body { width: 320px; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+  header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-2); }
+  header img { width: 24px; height: 24px; }
+  header .name { font-weight: var(--font-weight-semibold); font-size: var(--font-size-ui); }
+  header .label { font-size: var(--font-size-xs); color: var(--text-secondary); }
+  .card { background: var(--bg-elevated); border: 1px solid var(--row-edge); border-radius: var(--radius-card);
+    padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .row .title { font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
+  .input-pin { height: 40px; font-size: 1.1rem; }
+  .foot { display: flex; justify-content: space-between; align-items: center; padding: var(--space-1); }
+  .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: var(--font-size-sm); color: var(--link); cursor: pointer; }
+  .msg:empty { display: none; }
+  .note { font-size: var(--font-size-sm); color: var(--text-secondary); margin: 0; }
+</style></head>
+<body>
+<header><img src="../icons/icon-32.png" alt=""><div><div class="name" data-i18n="actionTitle"></div><div class="label" id="label"></div></div></header>
+
+<section class="card" id="lockCard">
+  <div class="row"><span class="title" data-i18n="grpLock"></span><span class="pill" id="lockPill"></span></div>
+  <button class="btn btn-block" id="lockNow" data-i18n="popLockNow" hidden></button>
+  <p class="note" id="lockedHint" data-i18n="popLockedHint" hidden></p>
+</section>
+
+<section class="card" id="dlCard" hidden>
+  <div class="row"><span class="title" data-i18n="popDownloads"></span><span class="pill" id="dlPill"></span></div>
+  <form id="dlForm" autocomplete="off" hidden>
+    <input id="dlPin" class="input input-pin" type="password" inputmode="numeric" maxlength="12" data-i18n-placeholder="pinPlaceholder" data-i18n-aria="pinPlaceholder">
+    <button class="btn btn-primary btn-block" type="submit" id="dlOpen" style="margin-top: var(--space-2)"></button>
+  </form>
+  <button class="btn btn-block" id="dlClose" data-i18n="popCloseWindow" hidden></button>
+  <p id="msg" class="msg" role="alert"></p>
+</section>
+
+<p class="note" id="notConfigured" data-i18n="popNotConfigured" hidden></p>
+<div class="foot"><button class="linkbtn" id="settings" data-i18n="popSettings"></button><span class="muted" style="font-size: var(--font-size-xs)">SPQRK</span></div>
+<script type="module" src="popup.js"></script>
+</body></html>

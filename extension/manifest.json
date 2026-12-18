@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "short_name": "Profile Lock",
+  "description": "__MSG_extDesc__",
+  "version": "1.0.0",
+  "default_locale": "en",
+  "author": "SPQRK",
+  "homepage_url": "https://spqrk.at",
+  "minimum_chrome_version": "120",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "permissions": ["storage", "tabs", "idle", "alarms", "downloads", "notifications", "declarativeNetRequest"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "sw.js", "type": "module" },
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_popup": "pages/popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
+  "options_ui": { "page": "pages/options.html", "open_in_tab": true },
+  "commands": {
+    "lock-now": { "suggested_key": { "default": "Alt+Shift+L" }, "description": "__MSG_cmdLock__" }
+  },
+  "web_accessible_resources": [
+    { "resources": ["pages/lock.html", "pages/lock.js", "lib/i18n.js", "styles/*", "icons/*"], "matches": ["<all_urls>"] }
+  ]
+}

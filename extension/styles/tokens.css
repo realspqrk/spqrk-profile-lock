@@ -1,0 +1,104 @@
+/* SPQRK design tokens: a subset of the PhraseVault 5 foundation (shared with PraxChat 2).
+   Source of truth: phrasevault-rs web/.../generated-colors.css + theme-variables.css.
+   Light is the default, dark follows the system (extensions get no app theme switch). */
+:root {
+  --color-primary-50: #fff4f1; --color-primary-100: #ffe7e0; --color-primary-200: #ffd0c2;
+  --color-primary-300: #ffaa90; --color-primary-400: #ff754a; --color-primary-500: #eb4d08;
+  --color-primary-600: #ca3f00; --color-primary-700: #a93300; --color-primary-800: #852600;
+  --color-primary-900: #631a00;
+  --color-secondary-50: #f2f5fa; --color-secondary-100: #e4e8ed; --color-secondary-200: #ced5de;
+  --color-secondary-300: #acb9c7; --color-secondary-400: #899aae; --color-secondary-500: #637386;
+  --color-secondary-600: #4f5f72; --color-secondary-700: #3a495b; --color-secondary-800: #2b343e;
+  --color-secondary-900: #182029;
+  --color-danger-50: #fff4f4; --color-danger-200: #ffced0; --color-danger-300: #ff9fa4;
+  --color-danger-600: #c6003e; --color-danger-700: #a60033;
+  --color-warning-50: #fbf6ef; --color-warning-200: #f0d9ba; --color-warning-300: #e5ba7f;
+  --color-warning-400: #db9403; --color-warning-700: #835701;
+  --color-success-50: #f2f9f3; --color-success-200: #c9e5ce; --color-success-300: #9ed2a7;
+  --color-success-600: #258b47; --color-success-700: #1d743a;
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --radius-md: 6px; --radius-lg: 8px; --radius-card: 10px; --radius-xl: 12px; --radius-full: 9999px;
+  --control-h: 32px; --field-h: 46px;
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", "Noto Sans", Inter, system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "SF Pro Display", "Noto Sans", Inter, system-ui, sans-serif;
+  --font-size-xs: 0.75rem; --font-size-sm: 0.8125rem; --font-size-ui: 0.875rem;
+  --font-size-base: 0.9375rem; --font-size-lg: 1rem; --font-size-xl: 1.125rem;
+  --font-size-2xl: 1.25rem; --font-size-3xl: 1.5rem;
+  --font-weight-medium: 500; --font-weight-semibold: 600;
+  --duration-fast: 120ms; --duration-base: 180ms; --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Surfaces */
+  --bg-body: var(--color-secondary-50);
+  --bg-elevated: #ffffff;
+  --bg-input: #ffffff;
+  --row-edge: #e3e8ee;
+  --card-hover: #f7f9fc;
+  /* Text */
+  --text-primary: var(--color-secondary-900);
+  --text-secondary: var(--color-secondary-600);
+  --text-tertiary: #57677a;
+  --text-disabled: #8593a3;
+  /* Lines */
+  --border-color: var(--color-secondary-200);
+  --control-border: var(--color-secondary-500);
+  /* Accent: brand orange marks the primary action and selection only */
+  --accent: var(--color-primary-600);
+  --accent-hover: var(--color-primary-700);
+  --accent-active: var(--color-primary-800);
+  --on-accent: #ffffff;
+  --accent-soft: var(--color-primary-50);
+  --accent-soft-fg: var(--color-primary-800);
+  --accent-soft-edge: var(--color-primary-200);
+  --link: var(--color-primary-700);
+  --outline: var(--color-primary-600);
+  /* Status */
+  --danger-text: var(--color-danger-600);
+  --danger-fill: var(--color-danger-600);
+  --danger-hover: var(--color-danger-700);
+  --danger-soft: var(--color-danger-50);
+  --danger-edge: var(--color-danger-200);
+  --warning-text: var(--color-warning-700);
+  --warning-soft: var(--color-warning-50);
+  --warning-edge: var(--color-warning-200);
+  --success-text: var(--color-success-700);
+  --success-soft: var(--color-success-50);
+  --success-edge: var(--color-success-200);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.06);
+  --shadow-dialog: 0 0 0 1px rgb(24 32 41 / 0.08), 0 24px 64px -12px rgb(16 24 40 / 0.30), 0 4px 12px rgb(16 24 40 / 0.06);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-body: var(--color-secondary-900);
+    --bg-elevated: var(--color-secondary-800);
+    --bg-input: var(--color-secondary-800);
+    --row-edge: #333e4a;
+    --card-hover: #313b46;
+    --text-primary: var(--color-secondary-50);
+    --text-secondary: var(--color-secondary-300);
+    --text-tertiary: #9aa8b8;
+    --text-disabled: #6f7f91;
+    --border-color: var(--color-secondary-700);
+    --control-border: var(--color-secondary-400);
+    --accent-soft: rgb(255 117 74 / 0.12);
+    --accent-soft-fg: var(--color-primary-300);
+    --accent-soft-edge: rgb(255 170 144 / 0.30);
+    --link: var(--color-primary-300);
+    --outline: var(--color-primary-400);
+    --danger-text: var(--color-danger-300);
+    --danger-soft: rgb(225 49 84 / 0.14);
+    --danger-edge: rgb(255 159 164 / 0.26);
+    --warning-text: var(--color-warning-300);
+    --warning-soft: rgb(219 148 3 / 0.13);
+    --warning-edge: rgb(229 186 127 / 0.26);
+    --success-text: var(--color-success-300);
+    --success-soft: rgb(52 163 87 / 0.14);
+    --success-edge: rgb(158 210 167 / 0.24);
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.30);
+    --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 64px -12px rgb(0 0 0 / 0.6);
+  }
+}

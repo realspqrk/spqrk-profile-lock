@@ -1,0 +1,251 @@
+{
+  "extName": {
+    "message": "Profile Lock – PIN for browser profiles"
+  },
+  "extDesc": {
+    "message": "Protects a browser profile with a PIN and blocks downloads on shared PCs. Locks on restart, when idle and when Windows locks."
+  },
+  "actionTitle": {
+    "message": "Profile Lock"
+  },
+  "actionTitleWindow": {
+    "message": "Profile Lock – downloads open"
+  },
+  "cmdLock": {
+    "message": "Lock this profile now"
+  },
+  "brand": {
+    "message": "PROFILE LOCK"
+  },
+  "pinPlaceholder": {
+    "message": "PIN"
+  },
+  "lockTitle": {
+    "message": "This profile is locked"
+  },
+  "lockTitleNamed": {
+    "message": "$NAME$ is locked",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "lockSub": {
+    "message": "Enter the PIN to continue."
+  },
+  "unlock": {
+    "message": "Unlock"
+  },
+  "wrongPin": {
+    "message": "Wrong PIN."
+  },
+  "waitSecs": {
+    "message": "Too many attempts. Try again in $S$ s.",
+    "placeholders": {
+      "s": {
+        "content": "$1"
+      }
+    }
+  },
+  "lockHint": {
+    "message": "Wrong profile? Close this window and pick your own profile in the profile menu."
+  },
+  "popStatusLocked": {
+    "message": "Locked"
+  },
+  "popStatusUnlocked": {
+    "message": "Unlocked"
+  },
+  "popStatusOff": {
+    "message": "No profile PIN"
+  },
+  "popLockNow": {
+    "message": "Lock now"
+  },
+  "popDownloads": {
+    "message": "Downloads"
+  },
+  "popDlBlocked": {
+    "message": "Blocked"
+  },
+  "popDlAllowed": {
+    "message": "Allowed"
+  },
+  "popDlOpenUntil": {
+    "message": "Open until $T$",
+    "placeholders": {
+      "t": {
+        "content": "$1"
+      }
+    }
+  },
+  "popOpenWindow": {
+    "message": "Allow downloads for $M$ min",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      }
+    }
+  },
+  "popCloseWindow": {
+    "message": "Block again now"
+  },
+  "popSettings": {
+    "message": "Settings"
+  },
+  "popLockedHint": {
+    "message": "Enter the PIN in the browser tab to unlock."
+  },
+  "popNotConfigured": {
+    "message": "This profile is not protected yet."
+  },
+  "setTitle": {
+    "message": "Profile Lock"
+  },
+  "setSub": {
+    "message": "Settings apply to this browser profile only."
+  },
+  "setGateTitle": {
+    "message": "Settings are protected"
+  },
+  "setGateAdmin": {
+    "message": "Enter the admin PIN."
+  },
+  "setGateProfile": {
+    "message": "Enter the profile PIN."
+  },
+  "setGateOpen": {
+    "message": "Open settings"
+  },
+  "grpLock": {
+    "message": "Profile lock"
+  },
+  "cardLockTitle": {
+    "message": "Lock this profile with a PIN"
+  },
+  "cardLockDesc": {
+    "message": "Every tab shows the lock screen until the PIN is entered. Always locks after a browser restart."
+  },
+  "cardLabelTitle": {
+    "message": "Name on the lock screen"
+  },
+  "cardLabelDesc": {
+    "message": "For example the person this profile belongs to."
+  },
+  "cardProfilePinTitle": {
+    "message": "Profile PIN"
+  },
+  "cardProfilePinDescSet": {
+    "message": "Set. Enter a new one to change it."
+  },
+  "cardProfilePinDescNone": {
+    "message": "4–12 digits. Needed for the lock."
+  },
+  "cardIdleTitle": {
+    "message": "Lock when idle"
+  },
+  "cardIdleDesc": {
+    "message": "Also locks when Windows locks the screen and when the profile's last window closes."
+  },
+  "minutes": {
+    "message": "$M$ min",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      }
+    }
+  },
+  "grpDownloads": {
+    "message": "Downloads"
+  },
+  "cardBlockTitle": {
+    "message": "Block downloads"
+  },
+  "cardBlockDesc": {
+    "message": "Every download in this profile is cancelled. Opening PDFs and printing keep working."
+  },
+  "cardWindowTitle": {
+    "message": "Allow temporary downloads"
+  },
+  "cardWindowDesc": {
+    "message": "Downloads can be opened for a short time with the PIN. Closes on its own, on lock and on restart."
+  },
+  "cardWindowMinTitle": {
+    "message": "Duration"
+  },
+  "grpAdmin": {
+    "message": "Administration"
+  },
+  "cardAdminTitle": {
+    "message": "Admin PIN"
+  },
+  "cardAdminDescSet": {
+    "message": "Set. Protects these settings instead of the profile PIN."
+  },
+  "cardAdminDescNone": {
+    "message": "Optional. Protects these settings, so the profile owner cannot loosen the download block."
+  },
+  "cardResetTitle": {
+    "message": "Remove all protection"
+  },
+  "cardResetDesc": {
+    "message": "Deletes the PINs and settings of this profile."
+  },
+  "reset": {
+    "message": "Remove"
+  },
+  "remove": {
+    "message": "Remove"
+  },
+  "save": {
+    "message": "Save"
+  },
+  "saved": {
+    "message": "Saved."
+  },
+  "lockSettings": {
+    "message": "Close settings"
+  },
+  "errPinFormat": {
+    "message": "A PIN has 4–12 digits."
+  },
+  "errNeedProfilePin": {
+    "message": "Set a profile PIN to turn the lock on."
+  },
+  "errNeedGuardPin": {
+    "message": "Blocking downloads needs a PIN (profile or admin), otherwise anyone could turn it off."
+  },
+  "errSettingsLocked": {
+    "message": "Settings were closed. Enter the PIN again."
+  },
+  "errLocked": {
+    "message": "The profile is locked."
+  },
+  "errNotAllowed": {
+    "message": "Not allowed in this profile."
+  },
+  "confirmReset": {
+    "message": "Really remove?"
+  },
+  "notifyBlockedTitle": {
+    "message": "Download blocked"
+  },
+  "notifyBlockedBody": {
+    "message": "$F$ was not saved. Downloads are blocked in this profile.",
+    "placeholders": {
+      "f": {
+        "content": "$1"
+      }
+    }
+  },
+  "notifyWindowClosedTitle": {
+    "message": "Downloads blocked again"
+  },
+  "notifyWindowClosedBody": {
+    "message": "The temporary download window has ended."
+  },
+  "footPrivacy": {
+    "message": "All data stays on this computer."
+  }
+}
