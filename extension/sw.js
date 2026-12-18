@@ -29,6 +29,7 @@
 // unlock that started earlier.
 
 import { PIN_RE, makePin, checkPin } from './lib/pin.js';
+import { parseList, matches as allowListed, hostsOf } from './lib/allowlist.js';
 
 const RULE_REDIRECT = 1;
 const RULE_ALLOW = 2;
@@ -45,7 +46,7 @@ const DEFAULTS = {
   label: '',
   lock: { enabled: false, pin: null, idleMin: 5 },
   adminPin: null,
-  downloads: { block: false, windowAllowed: false, windowMin: 10 },
+  downloads: { block: false, windowAllowed: false, windowMin: 10, allow: [] },
   failures: { profile: { n: 0, until: 0 }, admin: { n: 0, until: 0 } },
 };
 
@@ -218,11 +219,13 @@ function unlock(pin) {
 }
 
 // ---------- download guard ----------
-async function downloadsBlockedNow() {
+/** item: a DownloadItem, or nothing for "would a download be blocked right now". */
+async function downloadsBlockedNow(item) {
   try {
     const cfg = await getCfg();
-    if (await isLocked(cfg)) return true;
+    if (await isLocked(cfg)) return true; // a locked profile never downloads, allow list or not
     if (!cfg.downloads.block) return false;
+    if (item && allowListed(cfg.downloads.allow, [item.url, item.finalUrl, item.referrer])) return false;
     return (await getSess()).dlUntil <= Date.now();
   } catch {
     return true; // fail closed
@@ -256,12 +259,12 @@ async function cancelDownload(item) {
 chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   let settled = false;
   const done = () => { if (!settled) { settled = true; suggest(); } };
-  downloadsBlockedNow().then((block) => (block ? blockDownload(item) : null)).finally(done);
+  downloadsBlockedNow(item).then((block) => (block ? blockDownload(item) : null)).finally(done);
   return true; // suggest() is called asynchronously
 });
 // Defense in depth: save paths that skip filename determination still create an item.
 chrome.downloads.onCreated.addListener(async (item) => {
-  if (item.state === 'in_progress' && (await downloadsBlockedNow())) await blockDownload(item);
+  if (item.state === 'in_progress' && (await downloadsBlockedNow(item))) await blockDownload(item);
 });
 
 function openDownloadWindow(pin) {
@@ -353,6 +356,7 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onDisconnect.addListener(() => settingsGrants.delete(doc));
 });
 const grantOf = (sender) => (sender?.documentId ? settingsGrants.get(sender.documentId) : null);
+const fromSettingsPage = (sender) => !!sender?.url?.startsWith(chrome.runtime.getURL('pages/options.html'));
 // Salt + hash identify a PIN record (storage returns keys re-ordered, so no JSON compare).
 const guardRev = (cfg) => { const r = pinOf(cfg, guardKind(cfg)); return r ? `${guardKind(cfg)}:${r.salt}:${r.hash}` : ''; };
 function liveUntil(cfg, sender) {
@@ -382,7 +386,8 @@ async function status(sender) {
     adminPin: !!cfg.adminPin,
     // Opaque PIN revisions (a slice of the random salt, never the hash) for stale-save checks.
     pinRev: { profile: cfg.lock.pin?.salt.slice(0, 8) || '', admin: cfg.adminPin?.salt.slice(0, 8) || '' },
-    downloads: { ...cfg.downloads, openUntil: sess.dlUntil > now ? sess.dlUntil : 0 },
+    // The full allow list (paths, queries) only goes to an open settings page; the popup gets host names.
+    downloads: { ...cfg.downloads, allow: settingsOpenFor(cfg, sender) && fromSettingsPage(sender) ? cfg.downloads.allow : [], allowHosts: hostsOf(cfg.downloads.allow), openUntil: sess.dlUntil > now ? sess.dlUntil : 0 },
     settings: { guard: kind, open: settingsOpenFor(cfg, sender), until: kind ? liveUntil(cfg, sender) : 0 },
     lockoutSecs: { profile: wait('profile'), admin: wait('admin') },
   };
@@ -416,6 +421,7 @@ function saveSettings(p, sender) {
     const current = {
       label: cfg.label, lockEnabled: cfg.lock.enabled, idleMin: String(cfg.lock.idleMin),
       blockDownloads: cfg.downloads.block, windowAllowed: cfg.downloads.windowAllowed, windowMin: String(cfg.downloads.windowMin),
+      allowList: cfg.downloads.allow.join('\n'),
       profilePinRev: cfg.lock.pin?.salt.slice(0, 8) || '', adminPinRev: cfg.adminPin?.salt.slice(0, 8) || '',
     };
     for (const [k, v] of Object.entries(p.expect || {})) if (k in current && current[k] !== v) return { ok: false, error: 'conflict' };
@@ -436,6 +442,11 @@ function saveSettings(p, sender) {
     if (typeof p.blockDownloads === 'boolean') cfg.downloads.block = p.blockDownloads;
     if (typeof p.windowAllowed === 'boolean') cfg.downloads.windowAllowed = p.windowAllowed;
     if (WINDOW_CHOICES.includes(Number(p.windowMin))) cfg.downloads.windowMin = Number(p.windowMin);
+    if (typeof p.allowList === 'string') {
+      const parsed = parseList(p.allowList);
+      if (parsed.badLine) return { ok: false, error: parsed.reason === 'full' ? 'allowListFull' : 'allowListLine', line: parsed.badLine };
+      cfg.downloads.allow = parsed.entries;
+    }
 
     if (cfg.lock.enabled && !cfg.lock.pin) return { ok: false, error: 'needProfilePin' };
     if (cfg.downloads.block && !guardKind(cfg)) return { ok: false, error: 'needGuardPin' };

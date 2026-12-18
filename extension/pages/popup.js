@@ -24,6 +24,9 @@ async function render() {
   const focusWasOnClose = document.activeElement === $('dlClose');
   $('dlForm').hidden = !d.windowAllowed || !!d.openUntil;
   $('dlNoWindow').hidden = d.windowAllowed || !!d.openUntil;
+  const hosts = d.allowHosts; // host names only: paths and queries stay in the settings
+  $('dlAllow').hidden = !hosts.length || !!d.openUntil;
+  $('dlAllow').textContent = hosts.length === 1 ? t('popAllowOne', [hosts[0]]) : t('popAllowMany', [String(hosts.length)]);
   $('dlClose').hidden = !d.openUntil;
   $('dlOpen').textContent = t('popOpenWindow', [String(d.windowMin)]);
   $('dlPin').placeholder = $('dlPinLabel').textContent = s.lock.hasPin ? t('pinProfile') : t('pinAdmin');

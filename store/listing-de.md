@@ -11,7 +11,8 @@ Funktionen
 - Profil-PIN: jeder Tab zeigt den Sperrbildschirm, bis die PIN stimmt (Web, interne Seiten, Dateien, andere Erweiterungen).
 - Sperrt nach jedem Start, wenn das Profil 1–60 Minuten nicht benutzt wird, mit der Windows-Sperre und wenn das letzte Fenster schließt.
 - Downloads in diesem Profil abbrechen. PDFs ansehen und drucken bleibt möglich.
-- Download-Zeitfenster: mit der PIN für 5–60 Minuten freigeben. Schließt von selbst, beim Sperren und beim Neustart.
+- Download-Zeitfenster (5–60 Min.) mit der PIN; endet von selbst, beim Sperren und beim Neustart.
+- Ausnahmen: Downloads von festgelegten Seiten (z. B. Laborportal) bleiben erlaubt.
 - Admin-PIN (optional) schützt die Einstellungen. Mit Admin-PIN lässt sich die Download-Sperre mit der Profil-PIN nicht lockern.
 - Nach 5 falschen PINs Wartezeit ab 30 Sekunden, verdoppelt bis 15 Minuten.
 - Deutsch und Englisch, hell und dunkel. PIN: 4–12 Ziffern. Optionaler Name auf dem Sperrbildschirm.

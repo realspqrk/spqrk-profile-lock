@@ -342,5 +342,50 @@
   },
   "pinReenterConflict": {
     "message": "PINs you entered were discarded; please enter them again."
+  },
+  "cardAllowTitle": {
+    "message": "Always allow downloads from"
+  },
+  "cardAllowDesc": {
+    "message": "One site per line. “lab.example.com” covers the site and its subdomains (e.g. portal.lab.example.com), “https://portal.example.com/reports/” only addresses that start with it. Also applies when that site starts the download. A locked profile never downloads."
+  },
+  "allowPlaceholder": {
+    "message": "lab.example.com\nhttps://portal.example.com/reports/"
+  },
+  "errAllowListLine": {
+    "message": "Line $L$ of the download exceptions is not a valid site or address.",
+    "placeholders": {
+      "L": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "popAllowOne": {
+    "message": "Download exceptions for $H$",
+    "placeholders": {
+      "H": {
+        "content": "$1",
+        "example": "lab.example.com"
+      }
+    }
+  },
+  "popAllowMany": {
+    "message": "Download exceptions for $N$ sites (see settings)",
+    "placeholders": {
+      "N": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "errAllowListFull": {
+    "message": "At most 100 download exceptions. Line $L$ is one too many.",
+    "placeholders": {
+      "L": {
+        "content": "$1",
+        "example": "101"
+      }
+    }
   }
 }

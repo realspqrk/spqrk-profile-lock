@@ -13,6 +13,7 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 5. In **every** profile: toolbar icon → Einstellungen. Set per profile:
    - Owner profile (sensitive): Profil-PIN (owner), lock on, name, idle 5 min; downloads blocked + temporary window allowed (10 min); Admin-PIN (admin's).
    - Other profiles: Admin-PIN; downloads blocked; window off unless wanted; lock optional with the person's own PIN.
+   - Where files must always come through (lab portal, practice software web portal): add the site under "Downloads immer erlauben von", one per line. A host covers its subdomains; prefer a URL prefix (`https://portal.example.at/befunde/`) when the site also serves other content.
 6. Test as a user: restart Brave → owner profile locked; Ctrl+H / settings / new tab → lock page; download in a doctor profile → blocked notification.
 7. Also give the password manager extension its own PIN/auto-lock (it is not covered by the lock page).
 

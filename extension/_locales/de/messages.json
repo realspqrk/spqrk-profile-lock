@@ -342,5 +342,50 @@
   },
   "pinReenterConflict": {
     "message": "Eingegebene PINs wurden verworfen; bitte erneut eingeben."
+  },
+  "cardAllowTitle": {
+    "message": "Downloads immer erlauben von"
+  },
+  "cardAllowDesc": {
+    "message": "Eine Seite pro Zeile. „labor.example.at“ gilt für die Seite und ihre Unterseiten (z. B. portal.labor.example.at), „https://portal.example.at/befunde/“ nur für Adressen, die so beginnen. Gilt auch, wenn die Seite den Download startet. Im gesperrten Profil gibt es keine Downloads."
+  },
+  "allowPlaceholder": {
+    "message": "labor.example.at\nhttps://portal.example.at/befunde/"
+  },
+  "errAllowListLine": {
+    "message": "Zeile $L$ der Download-Ausnahmen ist keine gültige Seite oder Adresse.",
+    "placeholders": {
+      "L": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "popAllowOne": {
+    "message": "Download-Ausnahmen für $H$",
+    "placeholders": {
+      "H": {
+        "content": "$1",
+        "example": "labor.example.at"
+      }
+    }
+  },
+  "popAllowMany": {
+    "message": "Download-Ausnahmen für $N$ Seiten (siehe Einstellungen)",
+    "placeholders": {
+      "N": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "errAllowListFull": {
+    "message": "Höchstens 100 Download-Ausnahmen. Zeile $L$ ist eine zu viel.",
+    "placeholders": {
+      "L": {
+        "content": "$1",
+        "example": "101"
+      }
+    }
   }
 }

@@ -117,6 +117,20 @@ async function main() {
   await sleep(500);
   check('"block again" closes the window', !(await download('file-after-close')));
 
+  // --- download allow list ---
+  const setAllow = (text) => b.eval(optId, `(async()=>{const a=document.getElementById('allowList');a.value=${JSON.stringify(text)};a.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200));return document.getElementById('msg').textContent})()`);
+  check('allow list: invalid line refused with its number', /Zeile 2/.test(await setAllow(`${SITE}/fileok\nnot a host`)));
+  check('allow list: valid list saves', (await setAllow(`${SITE}/fileok\nexample.org`)) === '');
+  await b.eval(optId, `document.getElementById('allowCard').scrollIntoView({ block: 'center' })`);
+  await shot(optId, 'settings-allowlist');
+  await shot(optId, 'settings-allowlist', { dark: true });
+  check('allow list: listed URL downloads while blocked', await download('fileok-1'));
+  check('allow list: other URLs still blocked', !(await download('file-unlisted')));
+  check('allow list: a fragment rule is refused, not widened', /Zeile 1/.test(await setAllow(`${SITE}/#/fileok`)));
+  check('allow list: host rule saves', (await setAllow('127.0.0.1')) === '');
+  check('allow list: host rule lets the host download', await download('filehost-1'));
+  check('allow list: restore prefix rule', (await setAllow(`${SITE}/fileok\nexample.org`)) === '');
+
   // --- settings guard ---
   await msg(optId, { type: 'closeSettings' });
   await b.send('Page.reload', {}, await b.attach(optId)).catch(() => {});
@@ -183,6 +197,26 @@ async function main() {
   const st = await b.eval(stale, `(async()=>{document.getElementById('profilePin').value='5555';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1500));return document.getElementById('msg').textContent+'|'+document.getElementById('profilePin').value})()`);
   check('stale tab: PIN change refused, typed PIN cleared', /anderen Tab/.test(st) && st.endsWith('|'), st);
   await b.send('Target.closeTarget', { targetId: stale });
+  // Draft of a list edit, while another tab switches the download block off: after the PIN
+  // the edit must not come back into the disabled list, and a later save must not store it.
+  await b.eval(optId, `window.dispatchEvent(new Event('focus'))`);
+  await sleep(500);
+  // An invalid line first, so the draft also carries a visible line error.
+  await b.eval(optId, `(async()=>{const a=document.getElementById('allowList');a.value+='\\nnew.example\\nnot a host';a.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
+  await msg(optId, { type: 'closeSettings' });
+  await msg(optC, { type: 'openSettings', pin: ADMIN });
+  const off = await msg(optC, { type: 'saveSettings', patch: { blockDownloads: false, expect: {} } });
+  await b.eval(optId, `window.dispatchEvent(new Event('focus'))`);
+  await sleep(600);
+  const reauth = await b.eval(optId, `(async()=>{document.getElementById('gatePin').value='${ADMIN}';document.getElementById('gateForm').requestSubmit();await new Promise(r=>setTimeout(r,1200));const a=document.getElementById('allowList');return JSON.stringify({disabled:a.disabled,value:a.value,msg:document.getElementById('msg').textContent,invalid:a.getAttribute('aria-invalid')})})()`);
+  const a1 = JSON.parse(reauth);
+  check('after the PIN: list disabled, saved value, no old error', a1.disabled && !a1.value.includes('new.example') && !a1.msg && !a1.invalid, reauth);
+  const back = await b.eval(optId, `(async()=>{const l=document.getElementById('label');l.value='Katharina L';l.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200));return document.getElementById('allowList').value})()`);
+  s = await status(optId);
+  check('list draft not restored into a switched-off list, nor saved', off.ok && !back.includes('new.example') && !s.downloads.allow.includes('new.example') && s.label === 'Katharina L', JSON.stringify({ back, allow: s.downloads.allow, label: s.label }));
+  await b.eval(optId, `(async()=>{const l=document.getElementById('label');l.value='Katharina';document.getElementById('blockDownloads').checked=true;document.getElementById('blockDownloads').dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('windowAllowed').checked=true;document.getElementById('windowAllowed').dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
+  s = await status(optId);
+  check('download block and window back on for the rest', s.downloads.block && s.downloads.windowAllowed);
   await b.send('Target.closeTarget', { targetId: optC });
   check('window still opens with the profile PIN (owner)', (await msg(pop, { type: 'openDownloads', pin: PIN })).ok);
 
@@ -207,6 +241,13 @@ async function main() {
   await sleep(500);
   check('redirected lock page strips the address', !(await b.pages()).some((p) => p.url.includes('/other')), (await b.pages()).map((p) => p.url).join(' | '));
   check('locked: downloads blocked even without the guard', !(await download('file-locked')));
+  check('locked: allow-listed URL blocked too', !(await download('fileok-locked')));
+  // A download started by API never passes the navigation redirect: this hits the listeners.
+  const apiId = await b.eval(secret, `chrome.downloads.download({ url: '${SITE}/fileok-api' }).catch((e) => String(e))`);
+  await sleep(2500);
+  check('locked: allow-listed download started directly is cancelled', typeof apiId === 'number' && !dlFiles().some((f) => f.startsWith('fileok-api')), String(apiId));
+  const lockedStatus = await status(secret);
+  check('status outside settings: host names only, no paths', lockedStatus.downloads.allow.length === 0 && JSON.stringify(lockedStatus.downloads.allowHosts) === '["127.0.0.1","example.org"]', JSON.stringify(lockedStatus.downloads));
   const unlockVia = (tid, pin) => b.eval(tid, `(async()=>{document.getElementById('pin').value='${pin}';document.getElementById('form').requestSubmit();await new Promise(r=>setTimeout(r,1200));return document.getElementById('msg').textContent})()`);
   check('lock: wrong PIN', (await unlockVia(secret, '0000')) === 'Falsche PIN.');
   check('lock: admin PIN does not unlock the profile', (await unlockVia(secret, ADMIN)) === 'Falsche PIN.');

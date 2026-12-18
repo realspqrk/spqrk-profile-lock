@@ -28,7 +28,8 @@ function setState(kind) {
 }
 
 // ---------- form <-> draft ----------
-const FIELDS = { label: 'value', lockEnabled: 'checked', idleMin: 'value', blockDownloads: 'checked', windowAllowed: 'checked', windowMin: 'value' };
+const FIELDS = { label: 'value', lockEnabled: 'checked', idleMin: 'value', blockDownloads: 'checked', windowAllowed: 'checked', windowMin: 'value', allowList: 'value' };
+const TEXT = new Set(['label', 'allowList']);
 const staged = { removeProfilePin: false, removeAdminPin: false };
 let lockBeforeRemove = false;
 function readFields() {
@@ -53,6 +54,9 @@ function applyDraft(d) {
     $(id)[FIELDS[id]] = to;
     any = true;
   }
+  // The list only counts with the download block on: never bring back an edit for a list
+  // that is now switched off (another tab may have turned the block off meanwhile).
+  if (!$('blockDownloads').checked) $('allowList').value = base.allowList;
   syncEnabled();
   return any;
 }
@@ -94,6 +98,8 @@ async function render(s) {
     return;
   }
   for (const k of Object.keys(staged)) stage(k, false); // before the saved values go in
+  for (const id of ['profilePin', 'adminPin', 'allowList']) clearInvalid(id); // old errors go with the old values
+  say(''); // a draft or PIN notice below may set a fresh one
   $('setSub').textContent = state.label ? t('setSubNamed', [state.label]) : t('setSub');
   $('grant').hidden = !state.settings.until;
   if (state.settings.until) {
@@ -109,6 +115,7 @@ async function render(s) {
   $('blockDownloads').checked = state.downloads.block;
   $('windowAllowed').checked = state.downloads.windowAllowed;
   $('windowMin').value = String(state.downloads.windowMin);
+  $('allowList').value = state.downloads.allow.join('\n');
   $('adminPinDesc').textContent = state.adminPin ? t('cardAdminDescSet') : t('cardAdminDescNone');
   $('adminPin').placeholder = state.adminPin ? '••••' : '';
   $('removeAdminPin').hidden = !state.adminPin;
@@ -133,8 +140,18 @@ function syncEnabled() {
   const win = block && $('windowAllowed').checked;
   $('windowMin').disabled = !win;
   $('windowMinCard').classList.toggle('is-disabled', !win);
+  $('allowList').disabled = !block;
+  $('allowCard').classList.toggle('is-disabled', !block);
 }
-$('blockDownloads').addEventListener('change', syncEnabled);
+$('blockDownloads').addEventListener('change', () => {
+  // Turning the guard off drops unsaved list edits: a disabled field must not hold an error.
+  if (!$('blockDownloads').checked && $('allowList').value !== base.allowList) {
+    $('allowList').value = base.allowList;
+    clearInvalid('allowList');
+    recomputeDirty();
+  }
+  syncEnabled();
+});
 $('windowAllowed').addEventListener('change', syncEnabled);
 // Dirty = differs from what is saved (so undoing the only change makes the page clean again).
 function recomputeDirty() {
@@ -167,10 +184,11 @@ $('save').onclick = async () => {
   const now = readFields();
   const patch = { expect: {} };
   // A switch only means something with the one it depends on: expect those unchanged too.
-  const DEPENDS = { windowAllowed: ['blockDownloads'], windowMin: ['blockDownloads', 'windowAllowed'], lockEnabled: [] };
+  const DEPENDS = { windowAllowed: ['blockDownloads'], windowMin: ['blockDownloads', 'windowAllowed'], allowList: ['blockDownloads'], lockEnabled: [] };
   for (const id of Object.keys(FIELDS)) {
     if (now[id] === base[id]) continue;
-    patch[id] = FIELDS[id] === 'checked' ? now[id] : id === 'label' ? now[id] : Number(now[id]);
+    if (id === 'allowList' && !now.blockDownloads) continue; // a switched-off list is not saved
+    patch[id] = FIELDS[id] === 'checked' || TEXT.has(id) ? now[id] : Number(now[id]);
     patch.expect[id] = base[id];
     for (const dep of DEPENDS[id] || []) patch.expect[dep] = base[dep];
   }
@@ -182,7 +200,7 @@ $('save').onclick = async () => {
   if (patch.removeAdminPin || patch.newAdminPin != null) patch.expect.adminPinRev = pinRev.admin;
   $('save').disabled = true;
   const r = await send({ type: 'saveSettings', patch }).catch(() => ({ ok: false, error: 'disconnected' })).finally(() => { $('save').disabled = false; });
-  for (const id of ['profilePin', 'adminPin']) $(id).removeAttribute('aria-invalid');
+  for (const id of ['profilePin', 'adminPin', 'allowList']) clearInvalid(id);
   if (r.ok) {
     say('');
     $('profilePin').value = ''; $('adminPin').value = '';
@@ -198,11 +216,23 @@ $('save').onclick = async () => {
     say(t('errConflict') + (hadPin ? ' ' + t('pinReenterConflict') : ''));
     return;
   }
-  say(errText(r.error));
-  const field = { pinFormatProfile: 'profilePin', pinFormatAdmin: 'adminPin', needProfilePin: 'profilePin' }[r.error];
-  if (field) { $(field).setAttribute('aria-invalid', 'true'); $(field).setAttribute('aria-describedby', 'msg'); $(field).focus(); }
+  say(r.error === 'allowListLine' ? t('errAllowListLine', [String(r.line)]) : r.error === 'allowListFull' ? t('errAllowListFull', [String(r.line)]) : errText(r.error));
+  const field = { pinFormatProfile: 'profilePin', pinFormatAdmin: 'adminPin', needProfilePin: 'profilePin', allowListLine: 'allowList', allowListFull: 'allowList' }[r.error];
+  if (field) { markInvalid(field); $(field).focus(); }
 };
-for (const id of ['profilePin', 'adminPin']) $(id).addEventListener('input', () => $(id).removeAttribute('aria-invalid'));
+// The error message joins a field's own description while the error lasts, and leaves with it.
+function markInvalid(id) {
+  const el = $(id);
+  if (!el.dataset.desc) el.dataset.desc = el.getAttribute('aria-describedby') || '';
+  el.setAttribute('aria-invalid', 'true');
+  el.setAttribute('aria-describedby', (el.dataset.desc + ' msg').trim());
+}
+function clearInvalid(id) {
+  const el = $(id);
+  el.removeAttribute('aria-invalid');
+  if (el.dataset.desc !== undefined) { el.dataset.desc ? el.setAttribute('aria-describedby', el.dataset.desc) : el.removeAttribute('aria-describedby'); delete el.dataset.desc; }
+}
+for (const id of ['profilePin', 'adminPin', 'allowList']) $(id).addEventListener('input', () => clearInvalid(id));
 
 $('closeSettings').onclick = async () => { await send({ type: 'closeSettings' }); say(''); $('gateMsg').textContent = ''; dirty = false; render(); };
 
