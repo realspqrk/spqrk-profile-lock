@@ -672,5 +672,8 @@
   },
   "setupFormMoved": {
     "message": "The saved settings have changed since; \"Replace\" shows them first."
+  },
+  "setupPickChanged": {
+    "message": "The selection changed; nothing was applied. Check the setup and choose \"Apply …\" again."
   }
 }

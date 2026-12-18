@@ -255,7 +255,7 @@ $('save').onclick = async () => {
   for (const id of ['profilePin', 'adminPin', 'allowList']) clearInvalid(id);
   if (r.ok) {
     say('');
-    $('profilePin').value = ''; $('adminPin').value = '';
+    $('profilePin').value = ''; $('adminPin').value = ''; dirty = false; // saved: nothing to carry over
     if (pendingSetup !== null) sessionStorage.setItem('pendingSaved', '1');
     await render(r.status);
     setState('ok');
@@ -305,7 +305,7 @@ $('reset').onclick = async () => {
   disarmReset();
   const r = await send({ type: 'reset' }).catch(() => ({ ok: false, error: 'disconnected' }));
   // A reset also ends a waiting setup link: the cleared profile must not pick up its template.
-  if (r.ok) { dropPending(); closeConfirm(); $('profilePin').value = ''; $('adminPin').value = ''; draft = null; setupSay(''); await render(r.status); setState('ok'); } else say(errText(r.error));
+  if (r.ok) { dropPending(); closeConfirm(); $('profilePin').value = ''; $('adminPin').value = ''; draft = null; dirty = false; setupSay(''); await render(r.status); setState('ok'); } else say(errText(r.error));
 };
 
 // ---------- setup: templates from the administration, import, export ----------
@@ -434,13 +434,19 @@ function confirmText() {
     : moved ? t('setupFormMoved') : confirmReason ? t('setupFormCurrent') : '';
   $('setupConfirmText').textContent = [confirmReason, form, t('setupConfirmText', [label]), dirty ? t('setupConfirmDirty') : ''].filter(Boolean).join(' ');
 }
+// What the open confirmation is about: the picker value and, for a file, the very entry (a new
+// import replaces the entries behind the same "f:0").
+let confirmPick = null;
+const pickNow = () => { const v = $('setupPick').value; return { value: v, entry: v.startsWith('f:') ? fileSetups[Number(v.slice(2))] : null }; };
+const samePick = (a, b) => !!a && !!b && a.value === b.value && a.entry === b.entry;
 function openConfirm() {
+  confirmPick = pickNow();
   confirmText();
   $('setupConfirm').hidden = false;
   $('setupConfirmText').focus();
 }
 function closeConfirm() {
-  $('setupConfirm').hidden = true; confirmReason = ''; confirmLink = null; confirmRev = '';
+  $('setupConfirm').hidden = true; confirmReason = ''; confirmLink = null; confirmRev = ''; confirmPick = null;
   sessionStorage.removeItem('confirmLink'); sessionStorage.removeItem('confirmRev');
 }
 $('setupPick').addEventListener('change', () => { closeConfirm(); syncPick(); setupSay(''); });
@@ -453,6 +459,12 @@ $('setupCancel').onclick = () => { closeConfirm(); setupSay(''); $('setupApply')
 // ones and asks again.
 $('setupDo').onclick = async () => {
   const link = confirmLink, rev = confirmRev;
+  // "Ersetzen" applies exactly what the confirmation named: if the selection changed meanwhile
+  // (e.g. a file import finished), a link asks again for its own setup, anything else stops.
+  if (!samePick(confirmPick, pickNow())) {
+    if (link) { await askFresh(link, rev); return; }
+    closeConfirm(); setupSay(t('setupPickChanged'), true); return;
+  }
   // The saved settings moved since the confirmation opened and the form holds nothing unsaved:
   // show them first.
   if (!dirty && shownChange !== rev) { await askFresh(link, rev); return; }
@@ -485,7 +497,8 @@ async function applyPicked(ifChange, link = null) {
     setupSay(r.error === 'setupInvalid' ? (r.line ? t('errSetupInvalidLine', [r.field, String(r.line)]) : t('errSetupInvalid', [r.field || '?'])) : errText(r.error), true);
     return;
   }
-  $('profilePin').value = ''; $('adminPin').value = ''; draft = null;
+  // The form's unsaved edits were replaced on purpose: they must not come back as a draft.
+  $('profilePin').value = ''; $('adminPin').value = ''; draft = null; dirty = false;
   await render(r.status);
   setState('clean');
   setupSay(t('setupAppliedNow', [label]));
@@ -516,6 +529,7 @@ $('importFile').onchange = async () => {
   fileName = file.name;
   const r = file.size > 1_000_000 ? { ok: false, reason: 'size' } : readSetupFile(await fileText(file));
   if (!r.ok) {
+    if (confirmPick?.value.startsWith('f:')) closeConfirm(); // its entry is gone with the old file
     fillPick();
     const msgs = {
       size: () => t('errSetupSize', [file.name]), json: () => t('errSetupJson', [file.name]), format: () => t('errSetupFile'),
@@ -527,8 +541,15 @@ $('importFile').onchange = async () => {
   }
   fileSetups = r.setups;
   fillPick();
-  // One entry (an export): select it. Several: the admin picks the one for this profile.
-  $('setupPick').value = fileSetups.length === 1 ? 'f:0' : '';
+  if (!$('setupConfirm').hidden && confirmPick?.value.startsWith('m:')) {
+    // A link's confirmation opened while the file was read: it stays on its own setup; the
+    // file's entries are there to pick afterwards.
+    $('setupPick').value = confirmPick.value;
+  } else {
+    closeConfirm();
+    // One entry (an export): select it. Several: the admin picks the one for this profile.
+    $('setupPick').value = fileSetups.length === 1 ? 'f:0' : '';
+  }
   syncPick();
   setupSay(fileSetups.length === 1 ? t('setupFileLoadedOne', [file.name]) : t('setupFileLoadedMany', [file.name, String(fileSetups.length)]));
   $('setupPick').focus();

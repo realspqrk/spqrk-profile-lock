@@ -672,5 +672,8 @@
   },
   "setupFormMoved": {
     "message": "Der gespeicherte Stand hat sich seither geändert; „Ersetzen“ zeigt ihn zuerst."
+  },
+  "setupPickChanged": {
+    "message": "Die Auswahl hat sich geändert; nichts übernommen. Bitte die Vorlage prüfen und erneut „Übernehmen …“ wählen."
   }
 }

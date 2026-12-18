@@ -399,6 +399,13 @@ async function setupFlow() {
     document.getElementById('setupCancel').click();
     l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await w(1200);return {typing,afterSave,again}})()`);
   check('confirmation: stays open through Save, text follows the form, Ersetzen asks again first', /verloren|Ungespeichert|ungespeichert/i.test(kept.typing) && kept.afterSave.open && /seither geändert/.test(kept.afterSave.text) && kept.again.open && /aktuell gespeicherte/.test(kept.again.text), JSON.stringify(kept));
+  // A file import that finishes while a confirmation is open ends that confirmation (its entry
+  // may be gone): "Ersetzen" can never apply something the confirmation did not name.
+  const swap = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await new Promise(r=>setTimeout(r,400));
+    const before=!document.getElementById('setupConfirm').hidden;
+    const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(JSON.stringify(SETUP_FILE))}],'again.json',{type:'application/json'}));const f=document.getElementById('importFile');f.files=dt.files;f.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,600));
+    return {before,after:!document.getElementById('setupConfirm').hidden}})()`);
+  check('import: finishing a file read closes a confirmation for another entry', swap.before && !swap.after, JSON.stringify(swap));
   // Back to a clean form: undo the draft, then save the same label elsewhere.
   await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));await chrome.runtime.sendMessage({type:'saveSettings',patch:{label:'Katharina'}})})()`);
   const staged = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await new Promise(r=>setTimeout(r,300));const t=()=>document.getElementById('setupConfirmText').textContent;const before=t();document.getElementById('removeAdminPin').click();const during=t();document.getElementById('removeAdminPin').click();const after=t();document.getElementById('setupCancel').click();return {before,during,after}})()`);
@@ -415,8 +422,12 @@ async function setupFlow() {
   check('export: other downloads from extension pages stay blocked', !dlFiles().some((f) => f.startsWith('sneak')), String(sneak));
   // Round trip: reset, then the exported file brings back the same PINs.
   const idBeforeReset = (await status(opt)).changeId;
+  // Unsaved edits are gone after a reset (none of them may come back and be saved later).
+  await b.eval(opt, `(()=>{const s=document.getElementById('idleMin');const o=[...s.options].find(x=>x.value!==s.value);s.value=o.value;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
   await b.eval(opt, `(async()=>{const x=document.getElementById('reset');x.click();await new Promise(r=>setTimeout(r,150));x.click();await new Promise(r=>setTimeout(r,1000))})()`);
   check('reset before the round trip', !(await status(opt)).lock.hasPin);
+  const afterReset = await b.eval(opt, `({idle:document.getElementById('idleMin').value,state:document.getElementById('save').disabled})`);
+  check('reset: the form shows the saved values, no edits left over', afterReset.idle === String((await status(opt)).lock.idleMin), JSON.stringify(afterReset));
   const idReset = (await status(opt)).changeId;
   check('a reset counts as a change', idReset && idBeforeReset && idReset !== idBeforeReset, idReset);
   check('reset: the old setup message is gone', !(await b.eval(opt, `document.getElementById('setupMsg').textContent`)));
