@@ -48,7 +48,14 @@ const form = pinForm({
   onOk: async () => { await render(); form.show(t('popRetryDownload'), 'ok'); $('dlClose').focus(); },
 });
 $('lockNow').onclick = async () => { await send({ type: 'lock' }); window.close(); };
-$('dlClose').onclick = async () => { await send({ type: 'closeDownloads' }); wasOpen = false; form.show(t('popDlBlockedAgain'), 'ok'); await render(); if (!$('dlForm').hidden) $('dlPin').focus(); };
+$('dlClose').onclick = async () => {
+  const r = await send({ type: 'closeDownloads' }).catch(() => null);
+  wasOpen = false;
+  const s = await render();
+  if (!r?.ok || s.downloads.openUntil) { form.show(t('popDlCloseFailed')); return; }
+  form.show(t('popDlBlockedAgain'), 'ok');
+  if (!$('dlForm').hidden) $('dlPin').focus();
+};
 $('settings').onclick = () => { chrome.runtime.openOptionsPage(); window.close(); };
 window.addEventListener('focus', render);
 render();

@@ -140,5 +140,3 @@ a { color: var(--link); }
 
 /* After the base .gate rule, so it wins on narrow screens. */
 @media (max-width: 420px) { .gate { margin: var(--space-6) var(--space-4) 0; } }
-/* Keyboard focus scrolls controls clear of the sticky action bar. */
-html:has(.settings:not([hidden])) { scroll-padding-bottom: 120px; }

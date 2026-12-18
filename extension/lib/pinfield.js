@@ -12,8 +12,8 @@ export function pinForm(o) {
   const button = o.form.querySelector('[type=submit]');
   o.input.setAttribute('aria-describedby', o.msg.id);
   let timer = 0;
+  o.msg.setAttribute('aria-live', 'polite');
   const show = (text, kind = 'error') => {
-    o.msg.setAttribute('aria-live', 'polite');
     o.msg.textContent = text;
     o.msg.classList.toggle('is-wait', kind === 'wait');
     o.msg.classList.toggle('is-ok', kind === 'ok');
@@ -24,11 +24,16 @@ export function pinForm(o) {
     clearInterval(timer);
     const end = Date.now() + secs * 1000;
     button.disabled = true;
-    show(t('waitSecs', [String(secs)]), 'wait');
-    o.msg.setAttribute('aria-live', 'off');
+    // Announced once; the ticking seconds are visual only (aria-hidden), so screen readers
+    // hear the start and the end, not every second.
+    show(t('waitTooMany') + ' ', 'wait');
+    const sec = document.createElement('span');
+    sec.setAttribute('aria-hidden', 'true');
+    sec.textContent = t('waitIn', [String(secs)]);
+    o.msg.append(sec);
     timer = setInterval(() => {
       const left = Math.ceil((end - Date.now()) / 1000);
-      if (left > 0) { o.msg.textContent = t('waitSecs', [String(left)]); return; }
+      if (left > 0) { sec.textContent = t('waitIn', [String(left)]); return; }
       clearInterval(timer);
       button.disabled = false;
       show(t('retryNow'), 'ok');

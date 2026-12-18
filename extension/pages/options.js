@@ -31,33 +31,52 @@ function setState(kind) {
 const FIELDS = { label: 'value', lockEnabled: 'checked', idleMin: 'value', blockDownloads: 'checked', windowAllowed: 'checked', windowMin: 'value' };
 const staged = { removeProfilePin: false, removeAdminPin: false };
 let lockBeforeRemove = false;
-function readDraft() {
-  const d = { staged: { ...staged } };
+function readFields() {
+  const d = {};
   for (const [id, prop] of Object.entries(FIELDS)) d[id] = $(id)[prop];
   if (staged.removeProfilePin) d.lockEnabled = lockBeforeRemove;
   return d;
 }
-function applyDraft(d) {
-  for (const [id, prop] of Object.entries(FIELDS)) $(id)[prop] = d[id];
-  for (const k of Object.keys(staged)) if (d.staged[k] && !$(k).hidden) stage(k, true);
-  syncEnabled();
-  setState('dirty');
+// A draft keeps only the fields this page changed, with the saved value they started from.
+function readDraft() {
+  const now = readFields();
+  const d = {};
+  for (const id of Object.keys(FIELDS)) if (now[id] !== base[id]) d[id] = { from: base[id], to: now[id] };
+  return d;
 }
+// Re-applied only where nobody else saved a different value in the meantime; staged PIN
+// removals are never brought back (they need a fresh decision).
+function applyDraft(d) {
+  let any = false;
+  for (const [id, { from, to }] of Object.entries(d)) {
+    if ($(id)[FIELDS[id]] !== from) continue;
+    $(id)[FIELDS[id]] = to;
+    any = true;
+  }
+  syncEnabled();
+  return any;
+}
+let base = {};
 let dirty = false;
 let draft = null; // survives an expired or revoked grant; PIN fields never do
 
 // ---------- render ----------
 let shownOpen = null;
+let shownGuard = null;
 let expiry = 0;
 async function refresh() {
   const s = await send({ type: 'status' }).catch(() => null);
-  if (s && s.settings.open !== shownOpen) render(s);
+  if (s && (s.settings.open !== shownOpen || s.settings.guard !== shownGuard)) render(s);
 }
 async function render(s) {
   const state = s ?? (await send({ type: 'status' }));
   const open = state.settings.open;
-  if (shownOpen && !open && dirty) draft = readDraft();
+  if (shownOpen && !open && dirty) {
+    draft = readDraft();
+    draft.pinCleared = !!($('profilePin').value || $('adminPin').value); // never kept: re-enter
+  }
   shownOpen = open;
+  shownGuard = state.settings.guard;
   $('gate').hidden = open;
   $('settings').hidden = !open;
   clearTimeout(expiry);
@@ -72,6 +91,7 @@ async function render(s) {
     $('gatePin').focus();
     return;
   }
+  for (const k of Object.keys(staged)) stage(k, false); // before the saved values go in
   $('setSub').textContent = state.label ? t('setSubNamed', [state.label]) : t('setSub');
   $('grant').hidden = !state.settings.until;
   if (state.settings.until) {
@@ -91,11 +111,13 @@ async function render(s) {
   $('adminPin').placeholder = state.adminPin ? '••••' : '';
   $('removeAdminPin').hidden = !state.adminPin;
   $('closeSettings').hidden = !state.settings.guard;
-  for (const k of Object.keys(staged)) stage(k, false);
   syncEnabled();
   dirty = false;
   setState('clean');
-  if (draft) { applyDraft(draft); dirty = true; draft = null; }
+  base = readFields();
+  if (draft && applyDraft(draft)) { dirty = true; setState('dirty'); }
+  if (draft?.pinCleared) say(t('pinReenter'));
+  draft = null;
 }
 function syncEnabled() {
   const block = $('blockDownloads').checked;
@@ -107,7 +129,13 @@ function syncEnabled() {
 }
 $('blockDownloads').addEventListener('change', syncEnabled);
 $('windowAllowed').addEventListener('change', syncEnabled);
-$('settings').addEventListener('input', () => { dirty = true; setState('dirty'); say(''); });
+// Dirty = differs from what is saved (so undoing the only change makes the page clean again).
+function recomputeDirty() {
+  const now = readFields();
+  dirty = Object.keys(FIELDS).some((id) => now[id] !== base[id]) || Object.values(staged).some(Boolean) || !!($('profilePin').value || $('adminPin').value);
+  setState(dirty ? 'dirty' : 'clean');
+}
+$('settings').addEventListener('input', () => { recomputeDirty(); say(''); });
 window.addEventListener('focus', refresh);
 
 // Removing a PIN is staged until Save, like every other change on this page.
@@ -124,7 +152,7 @@ function stage(key, on) {
     $('lockEnabled').disabled = on;
   }
 }
-for (const key of Object.keys(staged)) $(key).onclick = () => { stage(key, !staged[key]); dirty = true; setState('dirty'); };
+for (const key of Object.keys(staged)) $(key).onclick = () => { stage(key, !staged[key]); recomputeDirty(); };
 
 $('save').onclick = async () => {
   const patch = {
@@ -175,5 +203,8 @@ $('reset').onclick = async () => {
   const r = await send({ type: 'reset' }).catch(() => ({ ok: false, error: 'disconnected' }));
   if (r.ok) { $('profilePin').value = ''; $('adminPin').value = ''; draft = null; await render(r.status); setState('ok'); } else say(errText(r.error));
 };
+
+// Keyboard focus scrolls controls clear of the sticky action bar, whatever its height.
+new ResizeObserver(([e]) => { document.documentElement.style.scrollPaddingBottom = `${Math.ceil(e.borderBoxSize[0].blockSize) + 16}px`; }).observe($('save').parentElement);
 
 render();

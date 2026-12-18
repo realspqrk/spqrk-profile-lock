@@ -23,3 +23,4 @@
 ## Policies
 **forcelist, unmanaged, crx** — Off-store (self-hosted/unpacked) force-installs are filtered on non-domain-joined Windows; only Chrome Web Store IDs work (unlisted is fine).
 **incognito, extension** — Extensions do not run in private windows unless allowed per profile, even when force-installed: disable private + Tor windows by policy.
+**chrome.storage, key order** — storage returns object keys re-ordered (sorted); never compare stored objects via JSON.stringify against in-memory ones. Compare fields (PIN record: salt+hash).

@@ -17,9 +17,6 @@
   "brand": {
     "message": "PROFILE LOCK"
   },
-  "pinPlaceholder": {
-    "message": "PIN"
-  },
   "lockTitle": {
     "message": "Dieses Profil ist gesperrt"
   },
@@ -40,15 +37,6 @@
   },
   "wrongPin": {
     "message": "Falsche PIN."
-  },
-  "waitSecs": {
-    "message": "Zu viele Versuche. Erneut versuchen in $S$ s.",
-    "placeholders": {
-      "S": {
-        "content": "$1",
-        "example": "30"
-      }
-    }
   },
   "lockHint": {
     "message": "Oben rechts im Browser das Profilmenü öffnen und das eigene Profil wählen. Danach dieses Fenster schließen."
@@ -205,9 +193,6 @@
   "lockSettings": {
     "message": "Einstellungen wieder sperren"
   },
-  "errPinFormat": {
-    "message": "Eine PIN hat 4–12 Ziffern."
-  },
   "errNeedProfilePin": {
     "message": "Für die Sperre zuerst eine Profil-PIN setzen."
   },
@@ -314,7 +299,7 @@
     "message": "Downloads wurden beim Sperren des Profils wieder gesperrt."
   },
   "notifyNotStopped": {
-    "message": "Ein Download war schon fertig, bevor er gestoppt werden konnte. Bitte den Download-Ordner prüfen."
+    "message": "Ein Download ließ sich nicht sicher stoppen. Bitte den Download-Ordner prüfen."
   },
   "notifyBlockedBodyWindowAdmin": {
     "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, die Admin-PIN eingeben, „Downloads erlauben“ wählen und die Datei erneut herunterladen."
@@ -330,5 +315,23 @@
   },
   "undoRemoveAdminPin": {
     "message": "Admin-PIN behalten"
+  },
+  "waitTooMany": {
+    "message": "Zu viele Versuche."
+  },
+  "waitIn": {
+    "message": "Erneut versuchen in $S$ s.",
+    "placeholders": {
+      "S": {
+        "content": "$1",
+        "example": "30"
+      }
+    }
+  },
+  "popDlCloseFailed": {
+    "message": "Die Download-Freigabe konnte nicht beendet werden. Bitte erneut versuchen."
+  },
+  "pinReenter": {
+    "message": "Die Freigabe war abgelaufen. Neue PINs bitte erneut eingeben."
   }
 }

@@ -60,6 +60,9 @@ try {
   New-ItemProperty $root -Name 'DownloadRestrictions' -Value 3 -PropertyType DWord -Force | Out-Null
   Run -Apply -BlockDangerousDownloads
   Check 'reapply does not overwrite a value tightened since' ((Val 'DownloadRestrictions') -eq 3)
+  New-ItemProperty $root -Name 'TorDisabled' -Value 0 -PropertyType DWord -Force | Out-Null  # loosened by someone else
+  Run -Apply -BlockDangerousDownloads
+  Check 'reapply leaves a loosened owned value alone (warns, releases it)' ((Val 'TorDisabled') -eq 0)
   Run -Undo
   Check 'undo keeps a value tightened since' ((Val 'DownloadRestrictions') -eq 3)
   Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
@@ -73,10 +76,12 @@ try {
   Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
 
   # A different ID while ours is installed: refused.
-  Run -Apply -ExtensionId $id
+  Run -Apply -ExtensionId $id -BlockDangerousDownloads
+  $before = (Get-ItemProperty $root | Out-String) + (Get-ItemProperty $state | Out-String)
   $refused = $false
-  try { & $script -Apply -ExtensionId 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -RegistryRoot $root -StateRoot $state 3>$null 6>$null | Out-Null } catch { $refused = $true }
+  try { & $script -Apply -ExtensionId 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -AllowNewProfiles -RegistryRoot $root -StateRoot $state 3>$null 6>$null | Out-Null } catch { $refused = $true }
   Check 'apply with a different ID is refused until undo' ($refused)
+  Check 'the refused apply changed nothing' ($before -eq (Get-ItemProperty $root | Out-String) + (Get-ItemProperty $state | Out-String))
   Run -Undo
   Check 'undo after the refusal removes our entry' (-not (Test-Path "$root\ExtensionInstallForcelist"))
 

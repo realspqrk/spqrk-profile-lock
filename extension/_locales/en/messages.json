@@ -17,9 +17,6 @@
   "brand": {
     "message": "PROFILE LOCK"
   },
-  "pinPlaceholder": {
-    "message": "PIN"
-  },
   "lockTitle": {
     "message": "This profile is locked"
   },
@@ -40,15 +37,6 @@
   },
   "wrongPin": {
     "message": "Wrong PIN."
-  },
-  "waitSecs": {
-    "message": "Too many attempts. Try again in $S$ s.",
-    "placeholders": {
-      "S": {
-        "content": "$1",
-        "example": "30"
-      }
-    }
   },
   "lockHint": {
     "message": "Open the profile menu at the top right of the browser and pick your own profile. Then close this window."
@@ -205,9 +193,6 @@
   "lockSettings": {
     "message": "Lock settings again"
   },
-  "errPinFormat": {
-    "message": "A PIN has 4–12 digits."
-  },
   "errNeedProfilePin": {
     "message": "Set a profile PIN to turn the lock on."
   },
@@ -314,7 +299,7 @@
     "message": "Downloads were blocked again when the profile locked."
   },
   "notifyNotStopped": {
-    "message": "A download had already finished before it could be stopped. Please check the downloads folder."
+    "message": "A download could not be stopped for certain. Please check the downloads folder."
   },
   "notifyBlockedBodyWindowAdmin": {
     "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the admin PIN, choose “Allow downloads” and download the file again."
@@ -330,5 +315,23 @@
   },
   "undoRemoveAdminPin": {
     "message": "Keep admin PIN"
+  },
+  "waitTooMany": {
+    "message": "Too many attempts."
+  },
+  "waitIn": {
+    "message": "Try again in $S$ s.",
+    "placeholders": {
+      "S": {
+        "content": "$1",
+        "example": "30"
+      }
+    }
+  },
+  "popDlCloseFailed": {
+    "message": "Temporary downloads could not be ended. Please try again."
+  },
+  "pinReenter": {
+    "message": "Access had ended. Please enter new PINs again."
   }
 }

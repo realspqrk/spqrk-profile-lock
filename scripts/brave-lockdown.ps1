@@ -126,10 +126,9 @@ function Set-Policy([string]$Name) {
   $rec = Get-Record $Name
   if ($rec -and [string]$cur -ne $rec.Set) {
     # Someone changed our value since: it is theirs now. Never overwrite it, never undo it.
-    Write-Warning "$Name was changed since this script set it ($(if ($null -ne $cur) { $cur } else { 'unset' }) instead of $($rec.Set)): no longer managed by this script."
+    Write-Warning "$Name was changed since this script set it ($(if ($null -ne $cur) { $cur } else { 'unset' }) instead of $($rec.Set)): left as it is and no longer managed by this script. Run -Apply again to manage it anew."
     if (-not $DryRun) { Remove-Value $StateRoot $Name }
-    $rec = $null
-    if ($null -eq $cur) { return }
+    return
   }
   if ($null -ne $cur -and -not $rec) {
     $curRank = if ($rank.ContainsKey([int]$cur)) { $rank[[int]$cur] } else { 0 }
@@ -176,15 +175,16 @@ if ($PSCmdlet.ParameterSetName -eq 'Status') { Show-Status; return }
 Assert-Admin
 
 if ($Apply) {
+  # Check the ID before changing anything.
+  $owned = Get-Value $StateRoot 'Forcelist'
+  if ($ExtensionId -and $owned -and ([string]$owned).Split('=', 2)[1] -ne "$ExtensionId;$UpdateUrl") {
+    throw "This script already installed another extension ID ($owned). Run -Undo first, then -Apply with the new ID. Nothing was changed."
+  }
   foreach ($n in 'DeveloperToolsAvailability', 'IncognitoModeAvailability', 'TorDisabled', 'BrowserGuestModeEnabled') { Set-Policy $n }
   if ($AllowNewProfiles) { Restore-Policy 'BrowserAddPersonEnabled' } else { Set-Policy 'BrowserAddPersonEnabled' }
   if ($BlockDangerousDownloads) { Set-Policy 'DownloadRestrictions' } else { Restore-Policy 'DownloadRestrictions' }
   if ($ExtensionId) {
     $value = "$ExtensionId;$UpdateUrl"
-    $owned = Get-Value $StateRoot 'Forcelist'
-    if ($owned -and ([string]$owned).Split('=', 2)[1] -ne $value) {
-      throw "This script already installed another extension ID ($owned). Run -Undo first, then -Apply with the new ID."
-    }
     $entries = Get-ForceEntries
     if ($entries | Where-Object { $_.Value -like "$ExtensionId;*" -or $_.Value -eq $ExtensionId }) {
       Write-Host "forcelist already contains $ExtensionId"
