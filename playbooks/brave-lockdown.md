@@ -16,7 +16,7 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 7. Also give the password manager extension its own PIN/auto-lock (it is not covered by the lock page).
 
 ## Forgotten PIN / remove
-1. Close Brave. `.\brave-lockdown.ps1 -Undo -ExtensionId <ID>` → start Brave once: the extension is uninstalled in every profile and **all its PINs/settings are deleted**.
+1. Close Brave. `.\brave-lockdown.ps1 -Undo` → start Brave once: the extension is uninstalled in every profile and **all its PINs/settings are deleted**.
 2. To reinstall: close Brave, `-Apply` again, start, configure (step 5).
 
 ## Status
@@ -25,4 +25,5 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 ## Notes
 - Policies are machine-wide (HKLM): every Windows user and every Brave profile on the PC.
 - A self-hosted CRX cannot be force-installed on a non-domain-joined PC; the store is the only route.
-- Undo removes only the values this script manages and only this extension's forcelist entry.
+- The script records every value it writes, with the value before, under `HKLM:\SOFTWARE\SPQRK\ProfileLock\Lockdown`. Stricter existing values (e.g. `DownloadRestrictions=3`) are kept and not recorded. Undo restores only what it recorded and leaves changed values alone (warning). Re-running `-Apply` without a switch gives back what that switch had set.
+- Optional, where Leo chats may hold sensitive content: set `BraveAIChatEnabled=0` by hand (not managed by the script).

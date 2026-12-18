@@ -14,8 +14,12 @@
   h1 { font-size: var(--font-size-2xl); margin-top: var(--space-2); }
   .sub { margin: 0 0 var(--space-2); color: var(--text-secondary); font-size: var(--font-size-ui); }
   form { width: 100%; display: flex; flex-direction: column; gap: var(--space-3); }
-  .hint { margin: var(--space-3) 0 0; font-size: var(--font-size-xs); color: var(--text-tertiary); }
+  .hint { width: 100%; margin-top: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--row-edge);
+    font-size: var(--font-size-ui); color: var(--text-primary); text-align: left; }
+  .hint strong { display: block; margin-bottom: var(--space-1); }
+  .hint p { margin: 0; color: var(--text-secondary); }
   .foot { position: fixed; bottom: var(--space-4); left: 0; right: 0; text-align: center; }
+  @media (max-height: 560px) { body { place-items: start center; } .foot { position: static; margin-top: var(--space-4); } }
 </style></head>
 <body>
 <main class="card" aria-labelledby="title">
@@ -23,11 +27,12 @@
   <h1 id="title" data-i18n="lockTitle"></h1>
   <p class="sub" data-i18n="lockSub"></p>
   <form id="form" autocomplete="off">
-    <input id="pin" class="input input-pin" type="password" inputmode="numeric" maxlength="12" data-i18n-placeholder="pinPlaceholder" data-i18n-aria="pinPlaceholder" autofocus>
+    <label class="sr-only" for="pin" data-i18n="pinProfile"></label>
+    <input id="pin" class="input input-pin" type="password" inputmode="numeric" maxlength="12" data-i18n-placeholder="pinProfile" autofocus>
     <button class="btn btn-primary btn-lg btn-block" type="submit" data-i18n="unlock"></button>
-    <p id="msg" class="msg" role="alert"></p>
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
   </form>
-  <p class="hint" data-i18n="lockHint"></p>
+  <div class="hint"><strong data-i18n="lockHintTitle"></strong><p data-i18n="lockHint"></p></div>
 </main>
 <div class="foot"><span class="brand"><img src="../icons/icon-32.png" alt=""><span data-i18n="brand"></span></span></div>
 <script type="module" src="lock.js"></script>

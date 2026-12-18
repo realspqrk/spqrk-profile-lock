@@ -17,6 +17,8 @@ export async function launch({ userDataDir, port = 9333, args = [], headless = f
     ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null);
   }
   if (!ver) { proc.kill(); throw new Error('Brave did not expose CDP'); }
+  // The port must belong to the browser we just started, not to one left over.
+  if (proc.exitCode !== null) throw new Error(`Brave exited (${proc.exitCode}); port ${port} may be taken by another browser`);
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   const pending = new Map();
   const listeners = new Set();
@@ -27,13 +29,20 @@ export async function launch({ userDataDir, port = 9333, args = [], headless = f
     else for (const fn of listeners) fn(m);
   };
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  // Never hang: pending calls fail when the browser goes away or does not answer.
+  const failAll = (why) => { for (const p of pending.values()) p.rej(new Error(why)); pending.clear(); };
+  ws.onclose = () => failAll('CDP socket closed');
+  proc.on('exit', (code) => failAll(`Brave exited (${code})`));
 
   const b = {
     version: ver, proc,
     send(method, params = {}, sessionId) {
       const id = ++seq;
       ws.send(JSON.stringify({ id, method, params, sessionId }));
-      return new Promise((res, rej) => pending.set(id, { res, rej }));
+      return new Promise((res, rej) => {
+        const timer = setTimeout(() => { pending.delete(id); rej(new Error(`CDP ${method} timed out`)); }, 30000);
+        pending.set(id, { res: (v) => { clearTimeout(timer); res(v); }, rej: (e) => { clearTimeout(timer); rej(e); } });
+      });
     },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     async targets() { return (await b.send('Target.getTargets')).targetInfos; },

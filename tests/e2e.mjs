@@ -62,7 +62,7 @@ async function start(extraArgs = []) {
 }
 
 async function main() {
-  rmSync(SCRATCH, { recursive: true, force: true });
+  for (const d of [UDD, DL, SHOTS]) rmSync(d, { recursive: true, force: true }); // only our own folders
   mkdirSync(join(UDD, 'Default'), { recursive: true });
   mkdirSync(DL, { recursive: true });
   mkdirSync(SHOTS, { recursive: true });
@@ -93,7 +93,7 @@ async function main() {
     $('label').value='Katharina'; $('profilePin').value='${PIN}'; $('lockEnabled').checked=true;
     $('blockDownloads').checked=true; $('blockDownloads').dispatchEvent(new Event('change'));
     $('windowAllowed').checked=true; $('windowAllowed').dispatchEvent(new Event('change')); $('windowMin').value='10';
-    $('save').click(); await new Promise(r=>setTimeout(r,1500)); return $('msg').textContent })()`);
+    $('save').click(); await new Promise(r=>setTimeout(r,1500)); return $('state').textContent + $('msg').textContent })()`);
   check('settings save via UI', saved === 'Gespeichert.', saved);
   s = await status(optId);
   check('configured: lock on, unlocked, downloads blocked, window allowed', s.lock.enabled && !s.lock.locked && s.downloads.block && s.downloads.windowAllowed && s.settings.guard === 'profile');
@@ -134,6 +134,16 @@ async function main() {
   await msg(optId, { type: 'closeSettings' });
   check('admin set: profile PIN no longer opens settings', !(await msg(optId, { type: 'openSettings', pin: PIN })).ok);
   check('admin PIN opens settings', (await msg(optId, { type: 'openSettings', pin: ADMIN })).ok);
+  // A grant belongs to the page that entered the PIN: closing that tab ends it.
+  const opt2 = await b.open(ext('pages/options.html'));
+  await sleep(800);
+  check('second settings tab starts at the gate', await b.eval(opt2, `!document.getElementById('gate').hidden`));
+  check('second tab: admin PIN opens it', (await msg(opt2, { type: 'openSettings', pin: ADMIN })).ok);
+  await b.send('Target.closeTarget', { targetId: opt2 });
+  const opt3 = await b.open(ext('pages/options.html'));
+  await sleep(800);
+  check('closing the settings tab ends its grant', await b.eval(opt3, `!document.getElementById('gate').hidden`) && (await msg(opt3, { type: 'saveSettings', patch: { blockDownloads: false } })).error === 'settingsLocked');
+  await b.send('Target.closeTarget', { targetId: opt3 });
   check('window still opens with the profile PIN (owner)', (await msg(pop, { type: 'openDownloads', pin: PIN })).ok);
 
   // --- lock ---
@@ -145,7 +155,8 @@ async function main() {
   check('lock now: every tab covered', after.length > 0 && after.every((p) => isLock(p.url)), after.map((p) => p.url.slice(0, 60)).join(' | '));
   s = await status(secret);
   check('lock closes the download window', !s.downloads.openUntil);
-  check('lock page in German with the name', (await b.eval(secret, `document.getElementById('title').textContent`)) === 'Katharina ist gesperrt');
+  check('lock page in German with the name', (await b.eval(secret, `document.getElementById('title').textContent`)) === 'Profil „Katharina“ ist gesperrt');
+  check('lock page URL carries no address', (await b.pages()).every((p) => !p.url.includes('#') && !p.url.includes('inbox')), (await b.pages()).map((p) => p.url).join(' | '));
   await shot(secret, 'lock');
   await shot(secret, 'lock', { dark: true });
   for (const u of [`${SITE}/other`, 'brave://settings/passwords', 'brave://history', 'brave://extensions', 'brave://newtab', 'file:///C:/Windows/win.ini', ext('pages/options.html'), ext('pages/popup.html')]) {
@@ -153,6 +164,8 @@ async function main() {
     const ok = await waitFor(async () => isLock(await b.urlOf(tid)), 4000);
     check(`locked: ${u.replace(id, '<id>')} -> lock page`, ok, await b.urlOf(tid));
   }
+  await sleep(500);
+  check('redirected lock page strips the address', !(await b.pages()).some((p) => p.url.includes('/other')), (await b.pages()).map((p) => p.url).join(' | '));
   check('locked: downloads blocked even without the guard', !(await download('file-locked')));
   const unlockVia = (tid, pin) => b.eval(tid, `(async()=>{document.getElementById('pin').value='${pin}';document.getElementById('form').requestSubmit();await new Promise(r=>setTimeout(r,1200));return document.getElementById('msg').textContent})()`);
   check('lock: wrong PIN', (await unlockVia(secret, '0000')) === 'Falsche PIN.');
@@ -189,8 +202,10 @@ async function main() {
   // --- brute force ---
   let last = '';
   for (let i = 0; i < 5; i++) last = await unlockVia(t2, '9999');
-  check('5 wrong PINs -> wait', /warten|erneut/.test(last), last);
-  check('during the wait even the right PIN is refused', /erneut/.test(await unlockVia(t2, PIN)));
+  check('5 wrong PINs -> wait', /erneut/i.test(last), last);
+  const during = await msg(t2, { type: 'unlock', pin: PIN });
+  check('during the wait even the right PIN is refused', !during.ok && during.wait > 0, JSON.stringify(during));
+  check('the wait is per PIN kind: admin gate unaffected', !(await status(t2)).lockoutSecs.admin);
   await b.close();
 }
 

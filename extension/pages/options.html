@@ -10,26 +10,28 @@
   <h1 style="font-size: var(--font-size-xl)" data-i18n="setGateTitle"></h1>
   <p class="muted" style="margin:0; font-size: var(--font-size-ui)" id="gateSub"></p>
   <form id="gateForm" autocomplete="off" style="display:flex; flex-direction:column; gap: var(--space-3)">
-    <input id="gatePin" class="input input-pin" type="password" inputmode="numeric" maxlength="12" data-i18n-placeholder="pinPlaceholder" data-i18n-aria="pinPlaceholder" autofocus>
+    <label class="sr-only" for="gatePin" id="gatePinLabel"></label>
+    <input id="gatePin" class="input input-pin" type="password" inputmode="numeric" maxlength="12" autofocus>
     <button class="btn btn-primary btn-lg btn-block" type="submit" data-i18n="setGateOpen"></button>
-    <p id="gateMsg" class="msg" role="alert"></p>
+    <p id="gateMsg" class="msg" role="status" aria-live="polite"></p>
   </form>
 </section>
 
 <main class="settings" id="settings" hidden>
   <span class="brand"><img src="../icons/icon-32.png" alt=""><span data-i18n="brand"></span></span>
   <h1 class="settings-title" data-i18n="setTitle" style="margin-top: var(--space-3)"></h1>
-  <p class="settings-sub" data-i18n="setSub"></p>
+  <p class="settings-sub" id="setSub"></p>
+  <p class="settings-grant" id="grant" hidden></p>
 
   <section class="settings-group">
     <h2 class="settings-group-title" data-i18n="grpLock"></h2>
     <div class="settings-card">
-      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardLockTitle"></span><span class="settings-card-desc" data-i18n="cardLockDesc"></span></div>
-      <div class="settings-card-control"><label class="toggle-switch"><input type="checkbox" id="lockEnabled" data-i18n-aria="cardLockTitle"><span class="toggle-track"></span></label></div>
+      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardProfilePinTitle"></span><span class="settings-card-desc" id="profilePinDesc"></span><span class="settings-card-note" id="removeProfilePinNote" data-i18n="removeProfilePinNote" hidden></span></div>
+      <div class="settings-card-control"><input class="input is-pin" id="profilePin" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" data-i18n-aria="cardProfilePinTitle"><button type="button" class="btn btn-danger" id="removeProfilePin" data-i18n="removeProfilePin" hidden></button></div>
     </div>
     <div class="settings-card">
-      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardProfilePinTitle"></span><span class="settings-card-desc" id="profilePinDesc"></span></div>
-      <div class="settings-card-control"><input class="input is-pin" id="profilePin" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" data-i18n-aria="cardProfilePinTitle"><button class="btn btn-danger" id="removeProfilePin" data-i18n="remove" hidden></button></div>
+      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardLockTitle"></span><span class="settings-card-desc" data-i18n="cardLockDesc"></span></div>
+      <div class="settings-card-control"><label class="toggle-switch"><input type="checkbox" id="lockEnabled" data-i18n-aria="cardLockTitle"><span class="toggle-track"></span></label></div>
     </div>
     <div class="settings-card">
       <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardLabelTitle"></span><span class="settings-card-desc" data-i18n="cardLabelDesc"></span></div>
@@ -52,7 +54,7 @@
       <div class="settings-card-control"><label class="toggle-switch"><input type="checkbox" id="windowAllowed" data-i18n-aria="cardWindowTitle"><span class="toggle-track"></span></label></div>
     </div>
     <div class="settings-card" id="windowMinCard">
-      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardWindowMinTitle"></span></div>
+      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardWindowMinTitle"></span><span class="settings-card-desc" data-i18n="cardWindowMinDesc"></span></div>
       <div class="settings-card-control"><select class="input" id="windowMin" data-i18n-aria="cardWindowMinTitle"></select></div>
     </div>
   </section>
@@ -60,19 +62,20 @@
   <section class="settings-group">
     <h2 class="settings-group-title" data-i18n="grpAdmin"></h2>
     <div class="settings-card">
-      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardAdminTitle"></span><span class="settings-card-desc" id="adminPinDesc"></span></div>
-      <div class="settings-card-control"><input class="input is-pin" id="adminPin" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" data-i18n-aria="cardAdminTitle"><button class="btn btn-danger" id="removeAdminPin" data-i18n="remove" hidden></button></div>
+      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardAdminTitle"></span><span class="settings-card-desc" id="adminPinDesc"></span><span class="settings-card-note" id="removeAdminPinNote" data-i18n="removeAdminPinNote" hidden></span></div>
+      <div class="settings-card-control"><input class="input is-pin" id="adminPin" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" data-i18n-aria="cardAdminTitle"><button type="button" class="btn btn-danger" id="removeAdminPin" data-i18n="removeAdminPin" hidden></button></div>
     </div>
     <div class="settings-card">
       <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardResetTitle"></span><span class="settings-card-desc" data-i18n="cardResetDesc"></span></div>
-      <div class="settings-card-control"><button class="btn btn-danger" id="reset" data-i18n="reset"></button></div>
+      <div class="settings-card-control"><button type="button" class="btn btn-danger" id="reset" data-i18n="reset"></button></div>
     </div>
   </section>
 
   <div class="settings-actions">
-    <p id="msg" class="msg" role="alert" style="margin-right:auto; align-self:center"></p>
-    <button class="btn" id="closeSettings" data-i18n="lockSettings" hidden></button>
-    <button class="btn btn-primary" id="save" data-i18n="save"></button>
+    <p class="state" id="state" role="status" aria-live="polite"></p>
+    <button type="button" class="btn" id="closeSettings" data-i18n="lockSettings" hidden></button>
+    <button type="button" class="btn btn-primary" id="save" data-i18n="save"></button>
+    <p id="msg" class="msg" role="alert"></p>
   </div>
   <div class="settings-foot"><span data-i18n="footPrivacy"></span><span id="version"></span></div>
 </main>

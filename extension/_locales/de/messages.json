@@ -24,15 +24,16 @@
     "message": "Dieses Profil ist gesperrt"
   },
   "lockTitleNamed": {
-    "message": "$NAME$ ist gesperrt",
+    "message": "Profil „$NAME$“ ist gesperrt",
     "placeholders": {
-      "name": {
-        "content": "$1"
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
       }
     }
   },
   "lockSub": {
-    "message": "PIN eingeben, um fortzufahren."
+    "message": "Profil-PIN eingeben, um fortzufahren."
   },
   "unlock": {
     "message": "Entsperren"
@@ -41,15 +42,16 @@
     "message": "Falsche PIN."
   },
   "waitSecs": {
-    "message": "Zu viele Versuche. In $S$ s erneut versuchen.",
+    "message": "Zu viele Versuche. Erneut versuchen in $S$ s.",
     "placeholders": {
-      "s": {
-        "content": "$1"
+      "S": {
+        "content": "$1",
+        "example": "30"
       }
     }
   },
   "lockHint": {
-    "message": "Falsches Profil? Fenster schließen und im Profil-Menü das eigene Profil wählen."
+    "message": "Oben rechts im Browser das Profilmenü öffnen und das eigene Profil wählen. Danach dieses Fenster schließen."
   },
   "popStatusLocked": {
     "message": "Gesperrt"
@@ -58,10 +60,10 @@
     "message": "Entsperrt"
   },
   "popStatusOff": {
-    "message": "Keine Profil-PIN"
+    "message": "Profilsperre aus"
   },
   "popLockNow": {
-    "message": "Jetzt sperren"
+    "message": "Profil jetzt sperren"
   },
   "popDownloads": {
     "message": "Downloads"
@@ -69,27 +71,26 @@
   "popDlBlocked": {
     "message": "Gesperrt"
   },
-  "popDlAllowed": {
-    "message": "Erlaubt"
-  },
   "popDlOpenUntil": {
-    "message": "Offen bis $T$",
+    "message": "Erlaubt bis $T$ Uhr",
     "placeholders": {
-      "t": {
-        "content": "$1"
+      "T": {
+        "content": "$1",
+        "example": "09:53"
       }
     }
   },
   "popOpenWindow": {
     "message": "Downloads $M$ min erlauben",
     "placeholders": {
-      "m": {
-        "content": "$1"
+      "M": {
+        "content": "$1",
+        "example": "10"
       }
     }
   },
   "popCloseWindow": {
-    "message": "Jetzt wieder sperren"
+    "message": "Downloads jetzt sperren"
   },
   "popSettings": {
     "message": "Einstellungen"
@@ -104,7 +105,7 @@
     "message": "Profile Lock"
   },
   "setSub": {
-    "message": "Die Einstellungen gelten nur für dieses Browser-Profil."
+    "message": "Gilt nur für das Browser-Profil, in dem diese Seite offen ist. Vor dem Speichern im Profilmenü prüfen, ob es das richtige Profil ist."
   },
   "setGateTitle": {
     "message": "Einstellungen sind geschützt"
@@ -128,25 +129,25 @@
     "message": "Jeder Tab zeigt den Sperrbildschirm, bis die PIN eingegeben ist. Nach einem Browser-Neustart immer gesperrt."
   },
   "cardLabelTitle": {
-    "message": "Name auf dem Sperrbildschirm"
+    "message": "Anzeigename"
   },
   "cardLabelDesc": {
-    "message": "Zum Beispiel die Person, der das Profil gehört."
+    "message": "Steht auf dem Sperrbildschirm, zum Beispiel der Name der Person, der das Profil gehört."
   },
   "cardProfilePinTitle": {
     "message": "Profil-PIN"
   },
   "cardProfilePinDescSet": {
-    "message": "Gesetzt. Zum Ändern eine neue eingeben."
+    "message": "Gesetzt. Zum Entsperren und für Download-Freigaben. Zum Ändern eine neue eingeben."
   },
   "cardProfilePinDescNone": {
-    "message": "4–12 Ziffern. Für die Sperre nötig."
+    "message": "4–12 Ziffern. Zum Entsperren und für Download-Freigaben."
   },
   "cardIdleTitle": {
-    "message": "Bei Inaktivität sperren"
+    "message": "Sperren, wenn das Profil nicht benutzt wird"
   },
   "cardIdleDesc": {
-    "message": "Sperrt außerdem mit der Windows-Bildschirmsperre und wenn das letzte Fenster des Profils geschlossen wird."
+    "message": "Zählt die Zeit, in der dieses Profil nicht benutzt wird, auch wenn am PC weitergearbeitet wird. Sperrt außerdem mit der Windows-Bildschirmsperre und wenn das letzte Fenster des Profils geschlossen wird."
   },
   "minutes": {
     "message": "$M$ min",
@@ -169,10 +170,10 @@
     "message": "Downloads vorübergehend erlauben"
   },
   "cardWindowDesc": {
-    "message": "Downloads lassen sich mit der PIN kurz freischalten. Schließt von selbst, beim Sperren und beim Neustart."
+    "message": "Mit der Profil-PIN lassen sich Downloads kurz freigeben. Die Freigabe endet nach der gewählten Dauer, beim Sperren des Profils und beim Browser-Neustart."
   },
   "cardWindowMinTitle": {
-    "message": "Dauer"
+    "message": "Dauer der Download-Freigabe"
   },
   "grpAdmin": {
     "message": "Verwaltung"
@@ -181,10 +182,10 @@
     "message": "Admin-PIN"
   },
   "cardAdminDescSet": {
-    "message": "Gesetzt. Schützt diese Einstellungen anstelle der Profil-PIN."
+    "message": "Gesetzt. Schützt diese Einstellungen anstelle der Profil-PIN. Entsperrt das Profil nicht."
   },
   "cardAdminDescNone": {
-    "message": "Optional. Schützt diese Einstellungen, damit die Download-Sperre nicht vom Profil aus gelockert werden kann."
+    "message": "Optional, 4–12 Ziffern. Schützt diese Einstellungen, damit die Download-Sperre nicht vom Profil aus gelockert werden kann. Empfohlen."
   },
   "cardResetTitle": {
     "message": "Gesamten Schutz entfernen"
@@ -195,9 +196,6 @@
   "reset": {
     "message": "Entfernen"
   },
-  "remove": {
-    "message": "Entfernen"
-  },
   "save": {
     "message": "Speichern"
   },
@@ -205,7 +203,7 @@
     "message": "Gespeichert."
   },
   "lockSettings": {
-    "message": "Einstellungen schließen"
+    "message": "Einstellungen wieder sperren"
   },
   "errPinFormat": {
     "message": "Eine PIN hat 4–12 Ziffern."
@@ -217,7 +215,7 @@
     "message": "Für die Download-Sperre braucht es eine PIN (Profil oder Admin), sonst kann sie jeder abschalten."
   },
   "errSettingsLocked": {
-    "message": "Die Einstellungen wurden geschlossen. Bitte PIN erneut eingeben."
+    "message": "Die Freigabe der Einstellungen ist abgelaufen. Bitte PIN erneut eingeben."
   },
   "errLocked": {
     "message": "Das Profil ist gesperrt."
@@ -232,20 +230,90 @@
     "message": "Download blockiert"
   },
   "notifyBlockedBody": {
-    "message": "$F$ wurde nicht gespeichert. Downloads sind in diesem Profil gesperrt.",
-    "placeholders": {
-      "f": {
-        "content": "$1"
-      }
-    }
+    "message": "Die Datei wurde nicht gespeichert. Downloads sind in diesem Profil gesperrt."
   },
   "notifyWindowClosedTitle": {
     "message": "Downloads wieder gesperrt"
   },
   "notifyWindowClosedBody": {
-    "message": "Das Download-Zeitfenster ist abgelaufen."
+    "message": "Die Download-Freigabe ist abgelaufen."
   },
   "footPrivacy": {
     "message": "Alle Daten bleiben auf diesem Computer."
+  },
+  "lockHintTitle": {
+    "message": "Falsches Profil?"
+  },
+  "pinProfile": {
+    "message": "Profil-PIN"
+  },
+  "pinAdmin": {
+    "message": "Admin-PIN"
+  },
+  "errPinShort": {
+    "message": "Die PIN hat 4 bis 12 Ziffern."
+  },
+  "retryNow": {
+    "message": "Jetzt erneut versuchen."
+  },
+  "popRetryDownload": {
+    "message": "Freigegeben. Die Datei jetzt erneut herunterladen."
+  },
+  "popNoWindow": {
+    "message": "Downloads sind in diesem Profil gesperrt. Die Praxisverwaltung kann das ändern."
+  },
+  "setSubNamed": {
+    "message": "Profil „$NAME$“. Die Einstellungen gelten nur für dieses Browser-Profil.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "cardWindowMinDesc": {
+    "message": "Nur wenn vorübergehende Downloads erlaubt sind."
+  },
+  "removeProfilePin": {
+    "message": "Profil-PIN entfernen"
+  },
+  "removeAdminPin": {
+    "message": "Admin-PIN entfernen"
+  },
+  "undoRemove": {
+    "message": "Doch behalten"
+  },
+  "removeProfilePinNote": {
+    "message": "Wird beim Speichern entfernt. Die Profilsperre wird dabei ausgeschaltet."
+  },
+  "removeAdminPinNote": {
+    "message": "Wird beim Speichern entfernt. Danach schützt die Profil-PIN die Einstellungen (falls gesetzt)."
+  },
+  "dirty": {
+    "message": "Ungespeicherte Änderungen. Erst nach dem Speichern wirksam."
+  },
+  "clean": {
+    "message": "Änderungen werden erst nach dem Speichern wirksam."
+  },
+  "settingsOpenUntil": {
+    "message": "Freigegeben, solange diese Seite offen ist (längstens bis $T$ Uhr).",
+    "placeholders": {
+      "T": {
+        "content": "$1",
+        "example": "09:53"
+      }
+    }
+  },
+  "errPinFormatProfile": {
+    "message": "Die Profil-PIN muss aus 4 bis 12 Ziffern bestehen."
+  },
+  "errPinFormatAdmin": {
+    "message": "Die Admin-PIN muss aus 4 bis 12 Ziffern bestehen."
+  },
+  "notifyBlockedBodyWindow": {
+    "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, Profil-PIN eingeben und die Datei erneut herunterladen."
+  },
+  "notifyWindowLockedBody": {
+    "message": "Downloads wurden beim Sperren des Profils wieder gesperrt."
   }
 }

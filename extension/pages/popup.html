@@ -13,7 +13,8 @@
   .row .title { font-size: var(--font-size-ui); font-weight: var(--font-weight-medium); }
   .input-pin { height: 40px; font-size: 1.1rem; }
   .foot { display: flex; justify-content: space-between; align-items: center; padding: var(--space-1); }
-  .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: var(--font-size-sm); color: var(--link); cursor: pointer; }
+  .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: var(--font-size-sm); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .linkbtn:hover { color: var(--text-primary); }
   .msg:empty { display: none; }
   .note { font-size: var(--font-size-sm); color: var(--text-secondary); margin: 0; }
 </style></head>
@@ -29,11 +30,13 @@
 <section class="card" id="dlCard" hidden>
   <div class="row"><span class="title" data-i18n="popDownloads"></span><span class="pill" id="dlPill"></span></div>
   <form id="dlForm" autocomplete="off" hidden>
-    <input id="dlPin" class="input input-pin" type="password" inputmode="numeric" maxlength="12" data-i18n-placeholder="pinPlaceholder" data-i18n-aria="pinPlaceholder">
+    <label class="sr-only" for="dlPin" id="dlPinLabel"></label>
+    <input id="dlPin" class="input input-pin" type="password" inputmode="numeric" maxlength="12">
     <button class="btn btn-primary btn-block" type="submit" id="dlOpen" style="margin-top: var(--space-2)"></button>
   </form>
   <button class="btn btn-block" id="dlClose" data-i18n="popCloseWindow" hidden></button>
-  <p id="msg" class="msg" role="alert"></p>
+  <p class="note" id="dlNoWindow" data-i18n="popNoWindow" hidden></p>
+  <p id="msg" class="msg" role="status" aria-live="polite"></p>
 </section>
 
 <p class="note" id="notConfigured" data-i18n="popNotConfigured" hidden></p>

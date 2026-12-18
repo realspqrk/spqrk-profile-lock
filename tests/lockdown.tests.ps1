@@ -1,49 +1,76 @@
-# Tests brave-lockdown.ps1 against a scratch HKCU key that Brave never reads.
+# Tests brave-lockdown.ps1 against scratch HKCU keys that Brave never reads.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\lockdown.tests.ps1
 $ErrorActionPreference = 'Stop'
 $script = Join-Path $PSScriptRoot '..\scripts\brave-lockdown.ps1'
-$root = 'HKCU:\Software\SPQRK-Test\BraveLockdown\Brave'
+$base = "HKCU:\Software\SPQRK-Test\lockdown-$PID"   # unique per run; only this branch is deleted
+$root = "$base\Brave"
+$state = "$base\State"
 $id = 'abcdefghijklmnopabcdefghijklmnop'
 $other = 'ghmbeldphafepmbegfdlkpapadhbakde;https://clients2.google.com/service/update2/crx'
 $fail = 0
 function Check([string]$Name, [bool]$Ok) { if ($Ok) { "PASS  $Name" } else { "FAIL  $Name"; $script:fail++ } }
-function Val([string]$Name) { (Get-ItemProperty $root -ErrorAction SilentlyContinue).$Name }
+function Val([string]$Name) { $p = (Get-ItemProperty $root -ErrorAction SilentlyContinue); if ($p) { $p.$Name } }
+function Run { & $script @args -RegistryRoot $root -StateRoot $state 3>$null 6>$null | Out-Null }
 
 try {
-  Remove-Item 'HKCU:\Software\SPQRK-Test' -Recurse -Force -ErrorAction SilentlyContinue
   # Another admin's forcelist entry must survive apply and undo.
-  New-Item "$root\ExtensionInstallForcelist" -Force 6>$null | Out-Null
-  New-ItemProperty "$root\ExtensionInstallForcelist" -Name '1' -Value $other -PropertyType String 6>$null | Out-Null
+  New-Item "$root\ExtensionInstallForcelist" -Force | Out-Null
+  New-ItemProperty "$root\ExtensionInstallForcelist" -Name '1' -Value $other -PropertyType String | Out-Null
+  # Stricter settings that already exist must not be weakened or removed.
+  New-ItemProperty $root -Name 'DeveloperToolsAvailability' -Value 2 -PropertyType DWord | Out-Null
+  New-ItemProperty $root -Name 'DownloadRestrictions' -Value 3 -PropertyType DWord | Out-Null
+  # A weaker existing value is overridden and restored on undo.
+  New-ItemProperty $root -Name 'BrowserGuestModeEnabled' -Value 1 -PropertyType DWord | Out-Null
 
-  & $script -Apply -ExtensionId $id -RegistryRoot $root -DryRun 6>$null | Out-Null
-  Check 'dry run writes nothing' ($null -eq (Val 'IncognitoModeAvailability'))
+  Run -Apply -ExtensionId $id -DryRun
+  Check 'dry run writes nothing' ($null -eq (Val 'IncognitoModeAvailability') -and -not (Test-Path $state))
 
-  & $script -Apply -ExtensionId $id -BlockDangerousDownloads -RegistryRoot $root 6>$null | Out-Null
+  Run -Apply -ExtensionId $id -BlockDangerousDownloads
   Check 'apply sets IncognitoModeAvailability=1' ((Val 'IncognitoModeAvailability') -eq 1)
   Check 'apply sets TorDisabled=1' ((Val 'TorDisabled') -eq 1)
-  Check 'apply sets BrowserGuestModeEnabled=0' ((Val 'BrowserGuestModeEnabled') -eq 0)
+  Check 'apply overrides weaker BrowserGuestModeEnabled=1 with 0' ((Val 'BrowserGuestModeEnabled') -eq 0)
   Check 'apply sets BrowserAddPersonEnabled=0' ((Val 'BrowserAddPersonEnabled') -eq 0)
-  Check 'apply sets DeveloperToolsAvailability=0' ((Val 'DeveloperToolsAvailability') -eq 0)
-  Check 'apply sets DownloadRestrictions=1' ((Val 'DownloadRestrictions') -eq 1)
+  Check 'apply keeps stricter DeveloperToolsAvailability=2' ((Val 'DeveloperToolsAvailability') -eq 2)
+  Check 'apply keeps stricter DownloadRestrictions=3' ((Val 'DownloadRestrictions') -eq 3)
   $fl = Get-ItemProperty "$root\ExtensionInstallForcelist"
   Check 'forcelist keeps the existing entry at 1' ($fl.'1' -eq $other)
   Check 'forcelist adds ours at 2' ($fl.'2' -eq "$id;https://clients2.google.com/service/update2/crx")
 
-  & $script -Apply -ExtensionId $id -RegistryRoot $root 6>$null | Out-Null
+  Run -Apply -ExtensionId $id -BlockDangerousDownloads
   $count = @((Get-ItemProperty "$root\ExtensionInstallForcelist").PSObject.Properties | Where-Object { $_.Name -match '^\d+$' }).Count
   Check 'apply is idempotent (no duplicate entry)' ($count -eq 2)
 
-  & $script -Undo -ExtensionId $id -RegistryRoot $root 6>$null | Out-Null
-  Check 'undo removes the policies' ($null -eq (Val 'IncognitoModeAvailability') -and $null -eq (Val 'DownloadRestrictions'))
+  Run -Apply -ExtensionId $id -AllowNewProfiles
+  Check 'reapply with -AllowNewProfiles gives BrowserAddPersonEnabled back' ($null -eq (Val 'BrowserAddPersonEnabled'))
+  Check 'reapply without -BlockDangerousDownloads keeps a value it never owned' ((Val 'DownloadRestrictions') -eq 3)
+
+  New-ItemProperty $root -Name 'TorDisabled' -Value 0 -PropertyType DWord -Force | Out-Null  # someone else changed it
+  Run -Undo
+  Check 'undo removes what it added' ($null -eq (Val 'IncognitoModeAvailability'))
+  Check 'undo restores the previous value' ((Val 'BrowserGuestModeEnabled') -eq 1)
+  Check 'undo leaves values it never owned' ((Val 'DeveloperToolsAvailability') -eq 2 -and (Val 'DownloadRestrictions') -eq 3)
+  Check 'undo leaves drifted values alone' ((Val 'TorDisabled') -eq 0)
   $fl = Get-ItemProperty "$root\ExtensionInstallForcelist"
   Check 'undo removes only our forcelist entry' ($fl.'1' -eq $other -and $null -eq $fl.'2')
+  Check 'undo clears the ownership record' (-not (Test-Path $state))
 
-  Remove-ItemProperty "$root\ExtensionInstallForcelist" -Name '1'
-  & $script -Apply -AllowNewProfiles -RegistryRoot $root 3>$null 6>$null | Out-Null
-  Check '-AllowNewProfiles leaves BrowserAddPersonEnabled unset' ($null -eq (Val 'BrowserAddPersonEnabled'))
-  & $script -Undo -RegistryRoot $root 6>$null | Out-Null
-  Check 'undo of everything removes the empty policy key' (-not (Test-Path $root))
+  # An entry for our ID that the script did not add stays on undo.
+  Remove-Item $root -Recurse -Force
+  New-Item "$root\ExtensionInstallForcelist" -Force | Out-Null
+  New-ItemProperty "$root\ExtensionInstallForcelist" -Name '1' -Value "$id;https://clients2.google.com/service/update2/crx" -PropertyType String | Out-Null
+  Run -Apply -ExtensionId $id
+  Run -Undo
+  Check 'pre-existing entry for our ID survives undo' ((Get-ItemProperty "$root\ExtensionInstallForcelist").'1' -like "$id;*")
+  Remove-Item $root -Recurse -Force
+
+  Run -Apply
+  Run -Undo
+  Check 'apply + undo on a clean machine leaves no keys' (-not (Test-Path $root) -and -not (Test-Path $state))
+  Run -Undo
+  Check 'second undo is harmless' (-not (Test-Path $root))
 } finally {
-  Remove-Item 'HKCU:\Software\SPQRK-Test' -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
+  $parent = 'HKCU:\Software\SPQRK-Test'
+  if ((Test-Path $parent) -and (Get-Item $parent).SubKeyCount -eq 0 -and (Get-Item $parent).ValueCount -eq 0) { Remove-Item $parent }
 }
 if ($fail) { "$fail failed"; exit 1 } else { 'all passed' }

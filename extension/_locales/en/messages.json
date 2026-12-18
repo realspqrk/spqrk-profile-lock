@@ -24,15 +24,16 @@
     "message": "This profile is locked"
   },
   "lockTitleNamed": {
-    "message": "$NAME$ is locked",
+    "message": "Profile “$NAME$” is locked",
     "placeholders": {
-      "name": {
-        "content": "$1"
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
       }
     }
   },
   "lockSub": {
-    "message": "Enter the PIN to continue."
+    "message": "Enter the profile PIN to continue."
   },
   "unlock": {
     "message": "Unlock"
@@ -43,13 +44,14 @@
   "waitSecs": {
     "message": "Too many attempts. Try again in $S$ s.",
     "placeholders": {
-      "s": {
-        "content": "$1"
+      "S": {
+        "content": "$1",
+        "example": "30"
       }
     }
   },
   "lockHint": {
-    "message": "Wrong profile? Close this window and pick your own profile in the profile menu."
+    "message": "Open the profile menu at the top right of the browser and pick your own profile. Then close this window."
   },
   "popStatusLocked": {
     "message": "Locked"
@@ -58,10 +60,10 @@
     "message": "Unlocked"
   },
   "popStatusOff": {
-    "message": "No profile PIN"
+    "message": "Profile lock off"
   },
   "popLockNow": {
-    "message": "Lock now"
+    "message": "Lock profile now"
   },
   "popDownloads": {
     "message": "Downloads"
@@ -69,27 +71,26 @@
   "popDlBlocked": {
     "message": "Blocked"
   },
-  "popDlAllowed": {
-    "message": "Allowed"
-  },
   "popDlOpenUntil": {
-    "message": "Open until $T$",
+    "message": "Allowed until $T$",
     "placeholders": {
-      "t": {
-        "content": "$1"
+      "T": {
+        "content": "$1",
+        "example": "09:53"
       }
     }
   },
   "popOpenWindow": {
     "message": "Allow downloads for $M$ min",
     "placeholders": {
-      "m": {
-        "content": "$1"
+      "M": {
+        "content": "$1",
+        "example": "10"
       }
     }
   },
   "popCloseWindow": {
-    "message": "Block again now"
+    "message": "Block downloads now"
   },
   "popSettings": {
     "message": "Settings"
@@ -104,7 +105,7 @@
     "message": "Profile Lock"
   },
   "setSub": {
-    "message": "Settings apply to this browser profile only."
+    "message": "Applies only to the browser profile this page is open in. Check the profile menu before saving that it is the right profile."
   },
   "setGateTitle": {
     "message": "Settings are protected"
@@ -128,25 +129,25 @@
     "message": "Every tab shows the lock screen until the PIN is entered. Always locks after a browser restart."
   },
   "cardLabelTitle": {
-    "message": "Name on the lock screen"
+    "message": "Display name"
   },
   "cardLabelDesc": {
-    "message": "For example the person this profile belongs to."
+    "message": "Shown on the lock screen, for example the name of the person this profile belongs to."
   },
   "cardProfilePinTitle": {
     "message": "Profile PIN"
   },
   "cardProfilePinDescSet": {
-    "message": "Set. Enter a new one to change it."
+    "message": "Set. Unlocks the profile and allows temporary downloads. Enter a new one to change it."
   },
   "cardProfilePinDescNone": {
-    "message": "4–12 digits. Needed for the lock."
+    "message": "4–12 digits. Unlocks the profile and allows temporary downloads."
   },
   "cardIdleTitle": {
-    "message": "Lock when idle"
+    "message": "Lock when the profile is not in use"
   },
   "cardIdleDesc": {
-    "message": "Also locks when Windows locks the screen and when the profile's last window closes."
+    "message": "Counts the time this profile is not in use, even while other work goes on at the PC. Also locks when Windows locks the screen and when the profile's last window closes."
   },
   "minutes": {
     "message": "$M$ min",
@@ -169,10 +170,10 @@
     "message": "Allow temporary downloads"
   },
   "cardWindowDesc": {
-    "message": "Downloads can be opened for a short time with the PIN. Closes on its own, on lock and on restart."
+    "message": "The profile PIN can allow downloads for a short time. It ends after the chosen duration, when the profile locks and when the browser restarts."
   },
   "cardWindowMinTitle": {
-    "message": "Duration"
+    "message": "Temporary download duration"
   },
   "grpAdmin": {
     "message": "Administration"
@@ -181,10 +182,10 @@
     "message": "Admin PIN"
   },
   "cardAdminDescSet": {
-    "message": "Set. Protects these settings instead of the profile PIN."
+    "message": "Set. Protects these settings instead of the profile PIN. Does not unlock the profile."
   },
   "cardAdminDescNone": {
-    "message": "Optional. Protects these settings, so the profile owner cannot loosen the download block."
+    "message": "Optional, 4–12 digits. Protects these settings so the download block cannot be loosened from the profile. Recommended."
   },
   "cardResetTitle": {
     "message": "Remove all protection"
@@ -195,9 +196,6 @@
   "reset": {
     "message": "Remove"
   },
-  "remove": {
-    "message": "Remove"
-  },
   "save": {
     "message": "Save"
   },
@@ -205,7 +203,7 @@
     "message": "Saved."
   },
   "lockSettings": {
-    "message": "Close settings"
+    "message": "Lock settings again"
   },
   "errPinFormat": {
     "message": "A PIN has 4–12 digits."
@@ -217,7 +215,7 @@
     "message": "Blocking downloads needs a PIN (profile or admin), otherwise anyone could turn it off."
   },
   "errSettingsLocked": {
-    "message": "Settings were closed. Enter the PIN again."
+    "message": "Access to the settings has ended. Enter the PIN again."
   },
   "errLocked": {
     "message": "The profile is locked."
@@ -232,20 +230,90 @@
     "message": "Download blocked"
   },
   "notifyBlockedBody": {
-    "message": "$F$ was not saved. Downloads are blocked in this profile.",
-    "placeholders": {
-      "f": {
-        "content": "$1"
-      }
-    }
+    "message": "The file was not saved. Downloads are blocked in this profile."
   },
   "notifyWindowClosedTitle": {
     "message": "Downloads blocked again"
   },
   "notifyWindowClosedBody": {
-    "message": "The temporary download window has ended."
+    "message": "Temporary downloads have ended."
   },
   "footPrivacy": {
     "message": "All data stays on this computer."
+  },
+  "lockHintTitle": {
+    "message": "Wrong profile?"
+  },
+  "pinProfile": {
+    "message": "Profile PIN"
+  },
+  "pinAdmin": {
+    "message": "Admin PIN"
+  },
+  "errPinShort": {
+    "message": "The PIN has 4 to 12 digits."
+  },
+  "retryNow": {
+    "message": "You can try again now."
+  },
+  "popRetryDownload": {
+    "message": "Allowed. Download the file again now."
+  },
+  "popNoWindow": {
+    "message": "Downloads are blocked in this profile. The administrator can change this."
+  },
+  "setSubNamed": {
+    "message": "Profile “$NAME$”. Settings apply to this browser profile only.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "cardWindowMinDesc": {
+    "message": "Only when temporary downloads are allowed."
+  },
+  "removeProfilePin": {
+    "message": "Remove profile PIN"
+  },
+  "removeAdminPin": {
+    "message": "Remove admin PIN"
+  },
+  "undoRemove": {
+    "message": "Keep it"
+  },
+  "removeProfilePinNote": {
+    "message": "Removed when you save. This also turns the profile lock off."
+  },
+  "removeAdminPinNote": {
+    "message": "Removed when you save. The profile PIN (if set) then protects these settings."
+  },
+  "dirty": {
+    "message": "Unsaved changes. They take effect only after saving."
+  },
+  "clean": {
+    "message": "Changes take effect only after saving."
+  },
+  "settingsOpenUntil": {
+    "message": "Open while this page stays open (until $T$ at most).",
+    "placeholders": {
+      "T": {
+        "content": "$1",
+        "example": "09:53"
+      }
+    }
+  },
+  "errPinFormatProfile": {
+    "message": "The profile PIN must have 4 to 12 digits."
+  },
+  "errPinFormatAdmin": {
+    "message": "The admin PIN must have 4 to 12 digits."
+  },
+  "notifyBlockedBodyWindow": {
+    "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the profile PIN and download the file again."
+  },
+  "notifyWindowLockedBody": {
+    "message": "Downloads were blocked again when the profile locked."
   }
 }

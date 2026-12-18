@@ -9,7 +9,7 @@
   "homepage_url": "https://spqrk.at",
   "minimum_chrome_version": "120",
   "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
-  "permissions": ["storage", "tabs", "idle", "alarms", "downloads", "notifications", "declarativeNetRequest"],
+  "permissions": ["storage", "tabs", "idle", "alarms", "downloads", "notifications", "declarativeNetRequest", "scripting"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "sw.js", "type": "module" },
   "action": {
@@ -22,6 +22,6 @@
     "lock-now": { "suggested_key": { "default": "Alt+Shift+L" }, "description": "__MSG_cmdLock__" }
   },
   "web_accessible_resources": [
-    { "resources": ["pages/lock.html", "pages/lock.js", "lib/i18n.js", "styles/*", "icons/*"], "matches": ["<all_urls>"] }
+    { "resources": ["pages/lock.html", "pages/lock.js", "lib/i18n.js", "lib/pinfield.js", "styles/*", "icons/*"], "matches": ["<all_urls>"] }
   ]
 }
