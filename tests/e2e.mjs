@@ -5,10 +5,11 @@
 //
 // Screenshots for visual review land in <scratch>/shots.
 import { createServer } from 'node:http';
-import { mkdirSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, sleep } from './cdp.mjs';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EXT = join(ROOT, 'extension');
@@ -290,9 +291,108 @@ async function main() {
   await b.close();
 }
 
-try { await main(); } catch (e) { check('harness', false, e.stack); try { await b?.close(); } catch {} }
+// --- setup: import, export, and the setup script's ?setup= link (fresh profiles) ---
+const UDD2 = join(SCRATCH, 'udd-setup');
+const SETUP_FILE = {
+  format: 'spqrk-profile-lock-setup',
+  defaults: { adminPin: '908172', blockDownloads: true },
+  profiles: [
+    { name: 'Praxis', label: 'Praxis', allowList: ['labor.example.at'] },
+    { name: 'Katharina', label: 'Katharina', lockEnabled: true, profilePin: '2468', idleMin: 10, windowAllowed: true, windowMin: 15, allowList: ['Labor.Example.at', 'https://portal.example.at/befunde/'] },
+  ],
+};
+async function freshBrowser(udd) {
+  mkdirSync(join(udd, 'Default'), { recursive: true });
+  writeFileSync(join(udd, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: DL, prompt_for_download: false, directory_upgrade: true } }));
+  b = await launch({ userDataDir: udd, headless, args: [`--load-extension=${EXT}`, `--disable-extensions-except=${EXT}`, '--lang=de'] });
+  const sw = await waitFor(async () => (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/sw.js')));
+  id = sw ? new URL(sw.url).host : null;
+  await sleep(800);
+}
+const importFile = (tid, json, name) => b.eval(tid, `(async()=>{const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(json)}],${JSON.stringify(name)},{type:'application/json'}));const i=document.getElementById('importFile');i.files=dt.files;i.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,600));return {opts:[...document.getElementById('setupPick').options].map(o=>o.value+'='+o.text),msg:document.getElementById('msg').textContent}})()`);
+const applyPick = (tid, value) => b.eval(tid, `(async()=>{const p=document.getElementById('setupPick');p.value=${JSON.stringify(value)};p.dispatchEvent(new Event('change'));const a=document.getElementById('setupApply');a.click();await new Promise(r=>setTimeout(r,150));a.click();await new Promise(r=>setTimeout(r,2500));return {msg:document.getElementById('msg').textContent,state:document.getElementById('state').textContent,applied:document.getElementById('setupApplied').textContent}})()`);
+
+async function setupFlow() {
+  await freshBrowser(UDD2);
+  let opt = (await b.pages()).find((p) => p.url.includes('/pages/options.html'))?.targetId || (await b.open(ext('pages/options.html')));
+  await sleep(800);
+  let r = await importFile(opt, 'not json', 'x.json');
+  check('setup: a file that is no setup is refused', /keine Profile-Lock-Einrichtung/.test(r.msg), r.msg);
+  r = await importFile(opt, JSON.stringify(SETUP_FILE), 'praxis.json');
+  check('setup: a file with two profiles offers both', r.opts.join('|') === 'f:0=Praxis (Datei)|f:1=Katharina (Datei)', r.opts.join('|'));
+  await b.eval(opt, `document.getElementById('setupCard').scrollIntoView({ block: 'center' })`);
+  await shot(opt, 'settings-setup');
+  await shot(opt, 'settings-setup', { dark: true });
+  const narrow = await b.attach(opt); // narrow first, then scroll: the card moves when the layout wraps
+  await b.send('Emulation.setDeviceMetricsOverride', { width: 480, height: 800, deviceScaleFactor: 1, mobile: false }, narrow);
+  await sleep(300);
+  await b.eval(opt, `document.getElementById('setupCard').scrollIntoView({ block: 'center' })`);
+  await shot(opt, 'settings-setup-narrow', { width: 480, height: 800 });
+  await b.send('Emulation.clearDeviceMetricsOverride', {}, narrow);
+  r = await applyPick(opt, 'f:1');
+  let s = await status(opt);
+  check('setup: import applies every setting', r.state === 'Einstellungen aus der Datei übernommen.' && s.label === 'Katharina' && s.lock.enabled && s.lock.hasPin && s.lock.idleMin === 10
+    && s.adminPin && s.downloads.block && s.downloads.windowAllowed && s.downloads.windowMin === 15 && s.downloads.allow.join(' ') === 'labor.example.at https://portal.example.at/befunde/', JSON.stringify({ r, s }));
+  check('setup: the page that applied it keeps access', s.settings.open && /Eingerichtet aus einer Datei/.test(r.applied), r.applied);
+  const ex = await msg(opt, { type: 'exportSettings' });
+  check('export: PIN records, no plain PINs', ex.ok && /^[0-9a-f]{32}$/.test(ex.profile.profilePin.salt) && !JSON.stringify(ex).includes('2468') && !JSON.stringify(ex).includes('908172'));
+  const dl = await msg(opt, { type: 'exportSettings', save: true, saveAs: false });
+  await sleep(2000);
+  const saved = dlFiles().find((f) => f.startsWith('profile-lock-katharina'));
+  check('export: saved as a file although downloads are blocked', dl.ok && !!saved && JSON.parse(readFileSync(join(DL, saved), 'utf8')).profile.label === 'Katharina', JSON.stringify(dl) + ' files=' + dlFiles().join(','));
+  const sneak = await b.eval(opt, `chrome.downloads.download({ url: 'data:text/plain,x', filename: 'sneak.txt' }).catch((e) => String(e))`);
+  await sleep(1500);
+  check('export: other downloads from extension pages stay blocked', !dlFiles().some((f) => f.startsWith('sneak')), String(sneak));
+  r = await importFile(opt, JSON.stringify({ format: 'spqrk-profile-lock-setup', profile: { ...ex.profile, idleMin: 7 } }), 'bad.json');
+  r = await applyPick(opt, 'f:0');
+  check('import: an invalid setup changes nothing and names the field', /ungültig \(Feld „idleMin“\)/.test(r.msg) && (await status(opt)).lock.idleMin === 10, r.msg);
+  // Round trip: reset, then the exported file brings back the same PINs.
+  await b.eval(opt, `(async()=>{const x=document.getElementById('reset');x.click();await new Promise(r=>setTimeout(r,150));x.click();await new Promise(r=>setTimeout(r,1000))})()`);
+  check('reset before the round trip', !(await status(opt)).lock.hasPin);
+  r = await importFile(opt, JSON.stringify({ format: 'spqrk-profile-lock-setup', version: 1, profile: ex.profile }), 'profile-lock-katharina.json');
+  r = await applyPick(opt, 'f:0');
+  await msg(opt, { type: 'lock' }).catch(() => {}); // the lock covers this very tab
+  const lockTab = await waitFor(async () => (await b.pages()).find((p) => isLock(p.url))?.targetId, 4000);
+  await sleep(600);
+  const wrong = await msg(lockTab, { type: 'unlock', pin: '1111' });
+  await msg(lockTab, { type: 'unlock', pin: '2468' }).catch(() => {}); // unlocking navigates this tab back
+  await sleep(800);
+  const after = await b.open(`${SITE}/after-import`);
+  await sleep(800);
+  check('round trip: the exported PIN unlocks, a wrong one does not', !wrong.ok && (await b.urlOf(after)).startsWith(SITE), await b.urlOf(after));
+  await b.close();
+
+  // The setup script's link: needs the policy, which needs an elevated shell.
+  let elevated = false;
+  try { execFileSync('net', ['session'], { stdio: 'ignore' }); elevated = true; } catch {}
+  if (!elevated) { console.log('SKIP  setup script link (?setup=): run the suite elevated to test the policy path'); return; }
+  const UDD3 = join(SCRATCH, 'udd-managed');
+  const file = join(SCRATCH, 'setup.json');
+  writeFileSync(file, JSON.stringify({ ...SETUP_FILE, extensionId: id }));
+  const ps = (...a) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', 'profile-lock-setup.ps1'), ...a], { encoding: 'utf8' });
+  ps('-SetupFile', file, '-Scope', 'User');
+  try {
+    await freshBrowser(UDD3);
+    opt = await b.open(ext('pages/options.html?setup=Katharina'));
+    await sleep(3000);
+    s = await status(opt);
+    check('setup link: a fresh profile takes its setup at once', s.label === 'Katharina' && s.lock.enabled && s.downloads.allow.length === 2, JSON.stringify(s));
+    check('setup link: the address loses ?setup', !(await b.urlOf(opt)).includes('setup='));
+    const info = await msg(opt, { type: 'setupInfo' });
+    check('setup link: the profile records the setup name', info.ok && info.applied?.name === 'Katharina' && info.names.join() === 'Praxis,Katharina', JSON.stringify(info));
+    const again = await b.open(ext('pages/options.html?setup=Praxis'));
+    await sleep(1500);
+    const g = await b.eval(again, `!document.getElementById('gate').hidden`);
+    check('setup link: a profile with a PIN asks for it first', g && (await status(again)).label === 'Katharina');
+    await b.close();
+  } finally {
+    ps('-Clear', '-ExtensionId', id, '-Scope', 'User');
+  }
+}
+
+try { await main(); await setupFlow(); } catch (e) { check('harness', false, e.stack); try { await b?.close(); } catch {} }
 await sleep(1000);
-rmSync(UDD, { recursive: true, force: true, maxRetries: 5 }); // the throwaway profile; shots stay
+for (const d of [UDD, UDD2, join(SCRATCH, 'udd-managed')]) rmSync(d, { recursive: true, force: true, maxRetries: 5 }); // throwaway profiles; shots stay
 server.close();
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} passed. Screenshots: ${SHOTS}`);

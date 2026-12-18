@@ -30,13 +30,12 @@
 
 import { PIN_RE, makePin, checkPin } from './lib/pin.js';
 import { parseList, matches as allowListed, hostsOf } from './lib/allowlist.js';
+import { IDLE_CHOICES, WINDOW_CHOICES, FILE_FORMAT, checkSetup, exportSetup } from './lib/setup.js';
 
 const RULE_REDIRECT = 1;
 const RULE_ALLOW = 2;
 const LOCK_PATH = '/pages/lock.html';
 const SETTINGS_TTL_MS = 10 * 60 * 1000;
-const IDLE_CHOICES = [1, 2, 5, 10, 15, 30, 60];
-const WINDOW_CHOICES = [5, 10, 15, 30, 60];
 const RESTORE_SCHEMES = /^(https?|file|chrome|brave|about):/;
 const BADGE_BG = '#ca3f00';
 const COVER_ID = '__spqrk_profile_lock_cover';
@@ -48,6 +47,7 @@ const DEFAULTS = {
   adminPin: null,
   downloads: { block: false, windowAllowed: false, windowMin: 10, allow: [] },
   failures: { profile: { n: 0, until: 0 }, admin: { n: 0, until: 0 } },
+  setup: null, // { name, at } of the last applied setup, for the settings page
 };
 
 const lockBase = () => chrome.runtime.getURL(LOCK_PATH);
@@ -226,6 +226,7 @@ async function downloadsBlockedNow(item) {
     if (await isLocked(cfg)) return true; // a locked profile never downloads, allow list or not
     if (!cfg.downloads.block) return false;
     if (item && allowListed(cfg.downloads.allow, [item.url, item.finalUrl, item.referrer])) return false;
+    if (item && exportUrls.has(item.url)) return false; // the settings page's export, started below
     return (await getSess()).dlUntil <= Date.now();
   } catch {
     return true; // fail closed
@@ -258,7 +259,9 @@ async function cancelDownload(item) {
 }
 chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   let settled = false;
-  const done = () => { if (!settled) { settled = true; suggest(); } };
+  // An empty suggest() would replace the export's own file name with "Download".
+  const name = exportUrls.get(item.url);
+  const done = () => { if (!settled) { settled = true; name ? suggest({ filename: name, conflictAction: 'uniquify' }) : suggest(); } };
   downloadsBlockedNow(item).then((block) => (block ? blockDownload(item) : null)).finally(done);
   return true; // suggest() is called asynchronously
 });
@@ -407,7 +410,9 @@ function openSettings(pin, sender) {
   });
 }
 
-function saveSettings(p, sender) {
+// apply: a checked setup (lib/setup.js) that replaces every setting at once, with its name
+// (managed setups) for the record. Without it, p is a page's patch of changed fields.
+function saveSettings(p, sender, apply = null) {
   return serial(async () => {
     const cfg = await getCfg();
     if (!settingsOpenFor(cfg, sender)) return { ok: false, error: 'settingsLocked' };
@@ -425,6 +430,17 @@ function saveSettings(p, sender) {
       profilePinRev: cfg.lock.pin?.salt.slice(0, 8) || '', adminPinRev: cfg.adminPin?.salt.slice(0, 8) || '',
     };
     for (const [k, v] of Object.entries(p.expect || {})) if (k in current && current[k] !== v) return { ok: false, error: 'conflict' };
+
+    if (apply) {
+      const s = apply.setup;
+      const pinOf = async (x) => (!x ? null : x.record || (await makePin(x.plain)));
+      cfg.label = s.label;
+      cfg.lock = { enabled: s.lockEnabled, pin: await pinOf(s.profilePin), idleMin: s.idleMin };
+      cfg.adminPin = await pinOf(s.adminPin);
+      cfg.downloads = { block: s.blockDownloads, windowAllowed: s.windowAllowed, windowMin: s.windowMin, allow: s.allowList };
+      cfg.setup = { name: apply.name || '', at: Date.now() };
+      p = {};
+    }
 
     if (typeof p.label === 'string') cfg.label = p.label.trim().slice(0, 40);
     if (p.newProfilePin != null) {
@@ -475,6 +491,52 @@ function saveSettings(p, sender) {
   });
 }
 
+// Setups the admin wrote into the extension's managed storage (policy).
+async function managedSetups() {
+  try { return (await chrome.storage.managed.get('profiles')).profiles || {}; } catch { return {}; }
+}
+async function setupInfo(sender) {
+  const cfg = await getCfg();
+  if (!settingsOpenFor(cfg, sender) || !fromSettingsPage(sender)) return { ok: false, error: 'settingsLocked' };
+  return { ok: true, names: Object.keys(await managedSetups()), applied: cfg.setup || null };
+}
+async function applySetup(m, sender) {
+  if (!fromSettingsPage(sender)) return { ok: false, error: 'settingsLocked' };
+  let name = '', spec = m.spec;
+  if (typeof m.name === 'string') {
+    const all = await managedSetups();
+    if (!Object.hasOwn(all, m.name)) return { ok: false, error: 'setupUnknown' };
+    name = m.name;
+    spec = all[m.name];
+  }
+  const c = checkSetup(spec);
+  if (!c.ok) return { ok: false, error: 'setupInvalid', field: c.field, line: c.line };
+  return saveSettings({}, sender, { name, setup: c.setup });
+}
+// The export file is saved by the worker itself, from a one-time data: URL that the download
+// guard lets through (the guard would otherwise cancel it like any other download).
+const exportUrls = new Map(); // url -> file name
+async function exportSettings(m, sender) {
+  const cfg = await getCfg();
+  if (!settingsOpenFor(cfg, sender) || !fromSettingsPage(sender)) return { ok: false, error: 'settingsLocked' };
+  const profile = exportSetup(cfg);
+  if (!m.save) return { ok: true, profile };
+  const json = JSON.stringify({ format: FILE_FORMAT, version: 1, exported: new Date().toISOString(), profile }, null, 2);
+  const nonce = crypto.randomUUID();
+  const url = `data:application/json;charset=utf-8;nonce=${nonce},` + encodeURIComponent(json);
+  const slug = (cfg.label || '').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'profil';
+  const filename = `profile-lock-${slug}.json`;
+  exportUrls.set(url, filename);
+  setTimeout(() => exportUrls.delete(url), 120000);
+  try {
+    const id = await chrome.downloads.download({ url, filename, saveAs: m.saveAs !== false });
+    return { ok: true, id };
+  } catch {
+    exportUrls.delete(url);
+    return { ok: false, error: 'export' };
+  }
+}
+
 function resetAll(sender) {
   return serial(async () => {
     const cfg = await getCfg();
@@ -496,6 +558,12 @@ async function init(reason) {
   // Covering comes first and does not depend on the rule or badge succeeding.
   await Promise.allSettled([sweepIfLocked(), setRedirectRule(lockActive(cfg)), refreshBadge()]);
   chrome.idle.setDetectionInterval(cfg.lock.idleMin * 60);
+  // The setup script opens "options.html?setup=<name>" in each profile; when that profile
+  // had not installed the extension yet, the tab shows an error. Load it again now.
+  const setupUrl = chrome.runtime.getURL('pages/options.html?setup=');
+  for (const t of await chrome.tabs.query({}).catch(() => [])) {
+    if (t.url?.startsWith(setupUrl)) chrome.tabs.reload(t.id).catch(() => {});
+  }
   if (reason === 'install') {
     const self = await chrome.management.getSelf().catch(() => null);
     if (self?.installType !== 'admin') chrome.runtime.openOptionsPage(); // policy installs land in every profile: stay quiet
@@ -540,6 +608,9 @@ const HANDLERS = {
   closeSettings: (_m, sender) => serial(async () => { const g = grantOf(sender); if (g) g.until = 0; return { ok: true }; }),
   saveSettings: (m, sender) => saveSettings(m.patch || {}, sender),
   reset: (_m, sender) => resetAll(sender),
+  setupInfo: (_m, sender) => setupInfo(sender),
+  applySetup: (m, sender) => applySetup(m, sender),
+  exportSettings: (m, sender) => exportSettings(m, sender),
 };
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // Only this extension's own pages may talk to the worker.

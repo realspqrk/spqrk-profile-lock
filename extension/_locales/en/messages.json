@@ -387,5 +387,114 @@
         "example": "101"
       }
     }
+  },
+  "cardSetupTitle": {
+    "message": "Setup"
+  },
+  "cardSetupDesc": {
+    "message": "Takes all settings and PINs at once: from a setup the administration provided (setup script) or from a file. Exports hold the PINs only as hashes; still keep the file as private as the PINs."
+  },
+  "setupFromAdmin": {
+    "message": "$NAME$ (administration)",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupFromFile": {
+    "message": "$NAME$ (file)",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupFileSingle": {
+    "message": "File “$FILE$”",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "profile-lock-katharina.json"
+      }
+    }
+  },
+  "setupApply": {
+    "message": "Apply"
+  },
+  "confirmSetup": {
+    "message": "Really replace everything?"
+  },
+  "importFile": {
+    "message": "Import file …"
+  },
+  "exportFile": {
+    "message": "Export"
+  },
+  "setupApplied": {
+    "message": "Setup “$NAME$” applied.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupAppliedFile": {
+    "message": "Settings from the file applied."
+  },
+  "setupAppliedInfo": {
+    "message": "Set up from “$NAME$” on $DATE$.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "DATE": {
+        "content": "$2",
+        "example": "12/18/2026"
+      }
+    }
+  },
+  "setupAppliedFileInfo": {
+    "message": "Set up from a file on $DATE$.",
+    "placeholders": {
+      "DATE": {
+        "content": "$1",
+        "example": "12/18/2026"
+      }
+    }
+  },
+  "setupReady": {
+    "message": "Setup “$NAME$” selected. Confirm with “Apply”; this replaces all settings of this profile.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupFileLoaded": {
+    "message": "File loaded. Pick the profile and confirm with “Apply”."
+  },
+  "errSetupUnknown": {
+    "message": "The administration has no setup of this name. Was the setup script run?"
+  },
+  "errSetupInvalid": {
+    "message": "The setup is invalid (field “$F$”). Nothing was changed.",
+    "placeholders": {
+      "F": {
+        "content": "$1",
+        "example": "idleMin"
+      }
+    }
+  },
+  "errSetupFile": {
+    "message": "This file is not a Profile Lock setup."
+  },
+  "errExport": {
+    "message": "Export failed."
   }
 }

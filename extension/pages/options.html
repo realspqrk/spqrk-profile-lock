@@ -69,6 +69,17 @@
       <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardAdminTitle"></span><span class="settings-card-desc" id="adminPinDesc"></span><span class="settings-card-note" id="removeAdminPinNote" data-i18n="removeAdminPinNote" hidden></span></div>
       <div class="settings-card-control"><input class="input is-pin" id="adminPin" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password" data-i18n-aria="cardAdminTitle"><button type="button" class="btn btn-danger" id="removeAdminPin" data-i18n="removeAdminPin" hidden></button></div>
     </div>
+    <div class="settings-card is-stacked" id="setupCard">
+      <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardSetupTitle"></span><span class="settings-card-desc" id="setupDesc" data-i18n="cardSetupDesc"></span><span class="settings-card-note" id="setupApplied" hidden></span></div>
+      <div class="setup-row">
+        <select class="input" id="setupPick" data-i18n-aria="cardSetupTitle" hidden></select>
+        <button type="button" class="btn" id="setupApply" data-i18n="setupApply" hidden></button>
+        <span class="setup-spacer"></span>
+        <button type="button" class="btn" id="importBtn" data-i18n="importFile"></button>
+        <button type="button" class="btn" id="exportBtn" data-i18n="exportFile"></button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </div>
+    </div>
     <div class="settings-card">
       <div class="settings-card-text"><span class="settings-card-title" data-i18n="cardResetTitle"></span><span class="settings-card-desc" data-i18n="cardResetDesc"></span></div>
       <div class="settings-card-control"><button type="button" class="btn btn-danger" id="reset" data-i18n="reset"></button></div>

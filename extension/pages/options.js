@@ -1,14 +1,18 @@
 import { localize, send, t, fmtTime } from '../lib/i18n.js';
 import { pinForm } from '../lib/pinfield.js';
+import { IDLE_CHOICES as IDLE, WINDOW_CHOICES as WINDOW, readSetupFile } from '../lib/setup.js';
 
 localize();
 const $ = (id) => document.getElementById(id);
-const IDLE = [1, 2, 5, 10, 15, 30, 60];
-const WINDOW = [5, 10, 15, 30, 60];
 const fill = (sel, values) => sel.replaceChildren(...values.map((v) => new Option(t('minutes', [String(v)]), String(v))));
 fill($('idleMin'), IDLE);
 fill($('windowMin'), WINDOW);
 $('version').textContent = 'v' + chrome.runtime.getManifest().version;
+
+// "?setup=<name>": opened by scripts/profile-lock-setup.ps1. Taken out of the address at
+// once (a reload must not apply it again) and handled when the settings are open.
+let pendingSetup = new URLSearchParams(location.search).get('setup');
+if (pendingSetup !== null) history.replaceState(null, '', location.pathname);
 
 // The worker grants settings to this page only while this port is open: closing or
 // reloading the tab ends the grant. Pings keep the worker awake while the page is open.
@@ -21,7 +25,8 @@ connect();
 setInterval(() => port?.postMessage('ping'), 20000);
 
 const errText = (e) => t('err' + e[0].toUpperCase() + e.slice(1));
-const say = (text) => { $('msg').textContent = text; };
+// Errors by default; kind 'info' for a notice that is no error (next step, hint).
+const say = (text, kind = '') => { $('msg').textContent = text; $('msg').className = 'msg' + (kind ? ' is-' + kind : ''); };
 function setState(kind) {
   $('state').className = 'state' + (kind === 'dirty' ? ' is-dirty' : kind === 'ok' ? ' is-ok' : '');
   $('state').textContent = kind === 'dirty' ? t('dirty') : kind === 'ok' ? t('saved') : t('clean');
@@ -86,6 +91,7 @@ async function render(s) {
   $('settings').hidden = !open;
   clearTimeout(expiry);
   disarmReset();
+  disarmSetup();
   if (!open) {
     for (const id of ['profilePin', 'adminPin']) $(id).value = '';
     const admin = state.settings.guard === 'admin';
@@ -124,13 +130,14 @@ async function render(s) {
   dirty = false;
   setState('clean');
   base = readFields();
+  await loadSetups(state);
   pinRev = state.pinRev;
   const d = draft;
   draft = null; // consumed once, whatever happens next
   if (d) {
     applyDraft(d.changes);
     recomputeDirty();
-    if (d.pinCleared) say(t('pinReenter'));
+    if (d.pinCleared) say(t('pinReenter'), 'info');
   }
 }
 function syncEnabled() {
@@ -252,6 +259,76 @@ $('reset').onclick = async () => {
   disarmReset();
   const r = await send({ type: 'reset' }).catch(() => ({ ok: false, error: 'disconnected' }));
   if (r.ok) { $('profilePin').value = ''; $('adminPin').value = ''; draft = null; await render(r.status); setState('ok'); } else say(errText(r.error));
+};
+
+// ---------- setup: templates from the administration, import, export ----------
+let fileSetups = []; // from the last imported file: [{ name, spec }]
+let fileName = '';
+async function loadSetups(state) {
+  const info = await send({ type: 'setupInfo' }).catch(() => null);
+  const names = info?.ok ? info.names : [];
+  const opts = names.map((n) => new Option(t('setupFromAdmin', [n]), 'm:' + n));
+  fileSetups.forEach((f, i) => opts.push(new Option(f.name ? t('setupFromFile', [f.name]) : t('setupFileSingle', [fileName]), 'f:' + i)));
+  const keep = $('setupPick').value;
+  $('setupPick').replaceChildren(...opts);
+  if (opts.some((o) => o.value === keep)) $('setupPick').value = keep;
+  $('setupPick').hidden = $('setupApply').hidden = !opts.length;
+  const applied = info?.applied;
+  $('setupApplied').hidden = !applied;
+  if (applied) $('setupApplied').textContent = applied.name ? t('setupAppliedInfo', [applied.name, fmtDate(applied.at)]) : t('setupAppliedFileInfo', [fmtDate(applied.at)]);
+  if (pendingSetup !== null) {
+    const name = pendingSetup;
+    pendingSetup = null;
+    if (!names.includes(name)) { say(t('errSetupUnknown')); return; }
+    $('setupPick').value = 'm:' + name;
+    // A profile without any PIN is open to everyone anyway: set it up right away. One that
+    // has a PIN needs the admin to confirm, after the PIN, with "Übernehmen".
+    if (!state.settings.guard) await applyPicked();
+    else { say(t('setupReady', [name]), 'info'); $('setupApply').focus(); }
+  }
+}
+const fmtDate = (ms) => new Date(ms).toLocaleDateString(chrome.i18n.getUILanguage());
+async function applyPicked() {
+  const v = $('setupPick').value;
+  const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: fileSetups[Number(v.slice(2))]?.spec };
+  const r = await send(m).catch(() => ({ ok: false, error: 'disconnected' }));
+  if (!r.ok) {
+    say(r.error === 'setupInvalid' ? t('errSetupInvalid', [r.field || '?']) : errText(r.error));
+    return;
+  }
+  $('profilePin').value = ''; $('adminPin').value = ''; draft = null;
+  await render(r.status);
+  setState('ok');
+  say('');
+  $('state').textContent = m.name ? t('setupApplied', [m.name]) : t('setupAppliedFile');
+}
+let setupArmed = false;
+let setupTimer = 0;
+function disarmSetup() { setupArmed = false; clearTimeout(setupTimer); $('setupApply').textContent = t('setupApply'); }
+$('setupApply').onclick = async () => {
+  if (!setupArmed) { setupArmed = true; $('setupApply').textContent = t('confirmSetup'); setupTimer = setTimeout(disarmSetup, 5000); return; }
+  disarmSetup();
+  await applyPicked();
+};
+$('setupPick').addEventListener('change', disarmSetup);
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async () => {
+  const file = $('importFile').files[0];
+  $('importFile').value = '';
+  if (!file) return;
+  const r = readSetupFile(file.size < 1_000_000 ? await file.text() : '');
+  if (!r.ok) { say(t('errSetupFile')); return; }
+  fileSetups = r.setups;
+  fileName = file.name;
+  await loadSetups(await send({ type: 'status' }));
+  $('setupPick').value = 'f:0';
+  disarmSetup();
+  say(t('setupFileLoaded'), 'info');
+  $('setupPick').focus();
+};
+$('exportBtn').onclick = async () => {
+  const r = await send({ type: 'exportSettings', save: true }).catch(() => ({ ok: false, error: 'disconnected' }));
+  if (!r.ok) say(errText(r.error));
 };
 
 // Keyboard focus scrolls controls clear of the sticky action bar, whatever its height.

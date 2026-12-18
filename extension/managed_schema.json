@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "properties": {
+    "profiles": {
+      "title": "Profile setups",
+      "description": "Setups by name. A profile takes one when its settings page is opened with ?setup=<name> (see scripts/profile-lock-setup.ps1).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "lockEnabled": {
+            "type": "boolean"
+          },
+          "idleMin": {
+            "type": "integer"
+          },
+          "profilePin": {
+            "type": "object",
+            "properties": {
+              "salt": {
+                "type": "string"
+              },
+              "iter": {
+                "type": "integer"
+              },
+              "hash": {
+                "type": "string"
+              }
+            }
+          },
+          "adminPin": {
+            "type": "object",
+            "properties": {
+              "salt": {
+                "type": "string"
+              },
+              "iter": {
+                "type": "integer"
+              },
+              "hash": {
+                "type": "string"
+              }
+            }
+          },
+          "blockDownloads": {
+            "type": "boolean"
+          },
+          "windowAllowed": {
+            "type": "boolean"
+          },
+          "windowMin": {
+            "type": "integer"
+          },
+          "allowList": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

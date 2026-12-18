@@ -1,0 +1,21 @@
+{
+  "format": "spqrk-profile-lock-setup",
+  "extensionId": "abcdefghijklmnopabcdefghijklmnop",
+  "browser": { "blockDangerousDownloads": true, "allowNewProfiles": false, "keepBraveExtras": false },
+  "defaults": { "adminPin": "908172", "blockDownloads": true, "allowList": ["labor.example.at"] },
+  "profiles": [
+    {
+      "name": "Katharina",
+      "braveProfile": "Katharina",
+      "label": "Katharina",
+      "lockEnabled": true,
+      "profilePin": "2468",
+      "idleMin": 5,
+      "windowAllowed": true,
+      "windowMin": 10,
+      "allowList": ["labor.example.at", "https://portal.example.at/befunde/"]
+    },
+    { "name": "Praxis", "braveProfile": "Praxis", "label": "Praxis" },
+    { "name": "Empfang", "braveProfile": "Rezeption", "label": "Empfang", "windowAllowed": true, "windowMin": 5 }
+  ]
+}

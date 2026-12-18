@@ -387,5 +387,114 @@
         "example": "101"
       }
     }
+  },
+  "cardSetupTitle": {
+    "message": "Einrichtung"
+  },
+  "cardSetupDesc": {
+    "message": "Übernimmt alle Einstellungen und PINs auf einmal: aus einer Vorlage der Verwaltung (Einrichtungs-Skript) oder aus einer Datei. Der Export enthält die PINs nur als Hash; die Datei trotzdem so vertraulich behandeln wie die PINs."
+  },
+  "setupFromAdmin": {
+    "message": "$NAME$ (Verwaltung)",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupFromFile": {
+    "message": "$NAME$ (Datei)",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupFileSingle": {
+    "message": "Datei „$FILE$“",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "profile-lock-katharina.json"
+      }
+    }
+  },
+  "setupApply": {
+    "message": "Übernehmen"
+  },
+  "confirmSetup": {
+    "message": "Wirklich alles ersetzen?"
+  },
+  "importFile": {
+    "message": "Datei importieren …"
+  },
+  "exportFile": {
+    "message": "Exportieren"
+  },
+  "setupApplied": {
+    "message": "Vorlage „$NAME$“ übernommen.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupAppliedFile": {
+    "message": "Einstellungen aus der Datei übernommen."
+  },
+  "setupAppliedInfo": {
+    "message": "Eingerichtet aus der Vorlage „$NAME$“ am $DATE$.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      },
+      "DATE": {
+        "content": "$2",
+        "example": "18.12.2026"
+      }
+    }
+  },
+  "setupAppliedFileInfo": {
+    "message": "Eingerichtet aus einer Datei am $DATE$.",
+    "placeholders": {
+      "DATE": {
+        "content": "$1",
+        "example": "18.12.2026"
+      }
+    }
+  },
+  "setupReady": {
+    "message": "Vorlage „$NAME$“ ausgewählt. Mit „Übernehmen“ bestätigen; das ersetzt alle Einstellungen dieses Profils.",
+    "placeholders": {
+      "NAME": {
+        "content": "$1",
+        "example": "Katharina"
+      }
+    }
+  },
+  "setupFileLoaded": {
+    "message": "Datei geladen. Profil auswählen und mit „Übernehmen“ bestätigen."
+  },
+  "errSetupUnknown": {
+    "message": "Diese Vorlage gibt es in der Verwaltung nicht. Wurde das Einrichtungs-Skript ausgeführt?"
+  },
+  "errSetupInvalid": {
+    "message": "Die Vorlage ist ungültig (Feld „$F$“). Nichts wurde geändert.",
+    "placeholders": {
+      "F": {
+        "content": "$1",
+        "example": "idleMin"
+      }
+    }
+  },
+  "errSetupFile": {
+    "message": "Die Datei ist keine Profile-Lock-Einrichtung."
+  },
+  "errExport": {
+    "message": "Export nicht möglich."
   }
 }

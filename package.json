@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node tests/e2e.mjs",
     "test:policy": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/lockdown.tests.ps1",
+    "test:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/setup.tests.ps1",
     "icons": "node scripts/render-icons.mjs",
     "pack": "node scripts/pack.mjs"
   }
