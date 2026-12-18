@@ -26,4 +26,5 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 - Policies are machine-wide (HKLM): every Windows user and every Brave profile on the PC.
 - A self-hosted CRX cannot be force-installed on a non-domain-joined PC; the store is the only route.
 - The script records every value it writes, with the value before, under `HKLM:\SOFTWARE\SPQRK\ProfileLock\Lockdown`. Stricter existing values (e.g. `DownloadRestrictions=3`) are kept and not recorded. Undo restores only what it recorded and leaves changed values alone (warning). Re-running `-Apply` without a switch gives back what that switch had set.
+- Changing the extension ID (e.g. a re-published listing): `-Undo` first, then `-Apply -ExtensionId <new>`; the script refuses otherwise.
 - Optional, where Leo chats may hold sensitive content: set `BraveAIChatEnabled=0` by hand (not managed by the script).

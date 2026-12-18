@@ -7,18 +7,21 @@ const pill = (el, text, cls) => { el.textContent = text; el.className = 'pill ' 
 const errText = (e) => t('err' + e[0].toUpperCase() + e.slice(1));
 
 let refresh = 0;
+let wasOpen = null;
 async function render() {
   const s = await send({ type: 'status' });
   $('label').textContent = s.label || '';
   const locked = s.lock.locked;
   const lockOn = s.lock.enabled && s.lock.hasPin;
-  pill($('lockPill'), locked ? t('popStatusLocked') : lockOn ? t('popStatusUnlocked') : t('popStatusOff'), lockOn && !locked ? 'is-on' : 'is-off');
+  pill($('lockPill'), locked ? t('popStatusLocked') : lockOn ? t('popStatusUnlocked') : t('popStatusOff'), 'is-off'); // routine state: neutral
   $('lockNow').hidden = !lockOn || locked;
   $('lockedHint').hidden = !locked;
 
   const d = s.downloads;
   $('dlCard').hidden = !d.block || locked;
-  if (d.block) pill($('dlPill'), d.openUntil ? t('popDlOpenUntil', [fmtTime(d.openUntil)]) : t('popDlBlocked'), d.openUntil ? 'is-on' : 'is-off');
+  if (d.block) pill($('dlPill'), d.openUntil ? t('popDlOpenUntil', [fmtTime(d.openUntil)]) : t('popDlBlocked'), 'is-off');
+  const closedNow = wasOpen && !d.openUntil;
+  const focusWasOnClose = document.activeElement === $('dlClose');
   $('dlForm').hidden = !d.windowAllowed || !!d.openUntil;
   $('dlNoWindow').hidden = d.windowAllowed || !!d.openUntil;
   $('dlClose').hidden = !d.openUntil;
@@ -30,6 +33,11 @@ async function render() {
   // Re-render when the window ends while the popup stays open.
   clearTimeout(refresh);
   if (d.openUntil) refresh = setTimeout(render, d.openUntil - Date.now() + 300);
+  if (closedNow) { // ended on its own (or elsewhere) while the popup stayed open
+    form.show(t('popDlBlockedAgain'), 'ok');
+    if (focusWasOnClose && !$('dlForm').hidden) $('dlPin').focus();
+  }
+  wasOpen = !!d.openUntil;
   return s;
 }
 
@@ -40,7 +48,7 @@ const form = pinForm({
   onOk: async () => { await render(); form.show(t('popRetryDownload'), 'ok'); $('dlClose').focus(); },
 });
 $('lockNow').onclick = async () => { await send({ type: 'lock' }); window.close(); };
-$('dlClose').onclick = async () => { await send({ type: 'closeDownloads' }); form.show(''); await render(); $('dlPin').focus(); };
+$('dlClose').onclick = async () => { await send({ type: 'closeDownloads' }); wasOpen = false; form.show(t('popDlBlockedAgain'), 'ok'); await render(); if (!$('dlForm').hidden) $('dlPin').focus(); };
 $('settings').onclick = () => { chrome.runtime.openOptionsPage(); window.close(); };
 window.addEventListener('focus', render);
 render();

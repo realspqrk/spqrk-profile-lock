@@ -58,7 +58,8 @@ $Policies = [ordered]@{
   TorDisabled                = @{ Want = 1; Rank = @{ 0 = 0; 1 = 1 } }
   BrowserGuestModeEnabled    = @{ Want = 0; Rank = @{ 1 = 0; 0 = 1 } }
   BrowserAddPersonEnabled    = @{ Want = 0; Rank = @{ 1 = 0; 0 = 1 } }
-  DownloadRestrictions       = @{ Want = 1; Rank = @{ 0 = 0; 4 = 1; 1 = 2; 2 = 3; 3 = 4 } }
+  # 4 (malicious) and 1 (dangerous types) cover different threats: an existing 4 is kept.
+  DownloadRestrictions       = @{ Want = 1; Rank = @{ 0 = 0; 4 = 2; 1 = 2; 2 = 3; 3 = 4 } }
 }
 
 function Write-Step([string]$Text) { if ($DryRun) { Write-Host "[dry-run] $Text" } else { Write-Host $Text } }
@@ -123,6 +124,13 @@ function Set-Policy([string]$Name) {
   $rank = $Policies[$Name].Rank
   $cur = Get-Value $RegistryRoot $Name
   $rec = Get-Record $Name
+  if ($rec -and [string]$cur -ne $rec.Set) {
+    # Someone changed our value since: it is theirs now. Never overwrite it, never undo it.
+    Write-Warning "$Name was changed since this script set it ($(if ($null -ne $cur) { $cur } else { 'unset' }) instead of $($rec.Set)): no longer managed by this script."
+    if (-not $DryRun) { Remove-Value $StateRoot $Name }
+    $rec = $null
+    if ($null -eq $cur) { return }
+  }
   if ($null -ne $cur -and -not $rec) {
     $curRank = if ($rank.ContainsKey([int]$cur)) { $rank[[int]$cur] } else { 0 }
     if ($curRank -ge $rank[$want]) { Write-Host "keep $Name = $cur (already as strict, not ours)"; return }
@@ -173,6 +181,10 @@ if ($Apply) {
   if ($BlockDangerousDownloads) { Set-Policy 'DownloadRestrictions' } else { Restore-Policy 'DownloadRestrictions' }
   if ($ExtensionId) {
     $value = "$ExtensionId;$UpdateUrl"
+    $owned = Get-Value $StateRoot 'Forcelist'
+    if ($owned -and ([string]$owned).Split('=', 2)[1] -ne $value) {
+      throw "This script already installed another extension ID ($owned). Run -Undo first, then -Apply with the new ID."
+    }
     $entries = Get-ForceEntries
     if ($entries | Where-Object { $_.Value -like "$ExtensionId;*" -or $_.Value -eq $ExtensionId }) {
       Write-Host "forcelist already contains $ExtensionId"

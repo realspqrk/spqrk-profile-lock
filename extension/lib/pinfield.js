@@ -13,37 +13,41 @@ export function pinForm(o) {
   o.input.setAttribute('aria-describedby', o.msg.id);
   let timer = 0;
   const show = (text, kind = 'error') => {
+    o.msg.setAttribute('aria-live', 'polite');
     o.msg.textContent = text;
     o.msg.classList.toggle('is-wait', kind === 'wait');
     o.msg.classList.toggle('is-ok', kind === 'ok');
     o.input.setAttribute('aria-invalid', String(kind === 'error' && !!text));
   };
+  /** Countdown from an end time (survives throttled timers); announced at start and end only. */
   const wait = (secs) => {
     clearInterval(timer);
-    let left = secs;
+    const end = Date.now() + secs * 1000;
     button.disabled = true;
-    show(t('waitSecs', [String(left)]), 'wait');
+    show(t('waitSecs', [String(secs)]), 'wait');
+    o.msg.setAttribute('aria-live', 'off');
     timer = setInterval(() => {
-      left -= 1;
+      const left = Math.ceil((end - Date.now()) / 1000);
       if (left > 0) { o.msg.textContent = t('waitSecs', [String(left)]); return; }
       clearInterval(timer);
       button.disabled = false;
       show(t('retryNow'), 'ok');
       o.input.focus();
-    }, 1000);
+    }, 500);
   };
   o.form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (button.disabled) return;
     const pin = o.input.value;
     if (!PIN_OK.test(pin)) { show(t('errPinShort')); o.input.focus(); return; }
+    show('');
     button.disabled = true;
     o.input.value = '';
     let r;
-    try { r = await o.submit(pin); } finally { button.disabled = false; }
+    try { r = await o.submit(pin); } catch { r = { ok: false, error: 'disconnected' }; } finally { button.disabled = false; }
     if (r?.ok) { show(''); o.onOk?.(r); return; }
     if (r?.wait) return wait(r.wait);
-    show(o.errorText?.(r) || t('wrongPin'));
+    show(r?.error === 'disconnected' ? t('errDisconnected') : o.errorText?.(r) || t('wrongPin'));
     o.input.focus();
   });
   return { show, wait };

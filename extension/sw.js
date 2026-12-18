@@ -105,20 +105,22 @@ async function setAllowRule(on) {
 }
 
 // ---------- cover (runs inside web pages) ----------
+// A modal <dialog> joins the top layer above any dialog the page already shows, and makes
+// the rest of the page inert. Falls back to a fixed overlay where showModal is refused.
 function installCover(id, text) {
   if (document.getElementById(id)) return;
-  const host = document.createElement('div');
+  const host = document.createElement('dialog');
   host.id = id;
-  host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;background:#182029;';
-  const box = document.createElement('div');
-  box.style.cssText = 'height:100vh;display:grid;place-items:center;color:#f2f5fa;font:600 20px "Segoe UI",system-ui,sans-serif;';
-  box.textContent = text;
-  host.attachShadow({ mode: 'closed' }).append(box);
+  host.style.cssText = 'all:initial;position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:2147483647;background:#182029;display:grid;place-items:center;color:#f2f5fa;font:600 20px "Segoe UI",system-ui,sans-serif;';
+  host.textContent = text;
+  host.addEventListener('cancel', (e) => e.preventDefault());
   document.documentElement.append(host);
-  if (document.body) document.body.inert = true;
+  try { host.showModal(); } catch { host.setAttribute('open', ''); if (document.body) document.body.inert = true; }
 }
 function removeCover(id) {
-  document.getElementById(id)?.remove();
+  const host = document.getElementById(id);
+  try { host?.close(); } catch {}
+  host?.remove();
   if (document.body) document.body.inert = false;
 }
 
@@ -141,8 +143,8 @@ const rememberTarget = (tabId, url) => {
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
 async function coverTab(tab, { withCover = false } = {}) {
   const url = tab.pendingUrl || tab.url || '';
-  if (isLockPage(url)) return;
-  await rememberTarget(tab.id, url);
+  if (isLockPage(tab.url) && (!tab.pendingUrl || isLockPage(tab.pendingUrl))) return;
+  await within(rememberTarget(tab.id, url).catch(() => {}), 500); // restore is nice to have; covering is not
   if (withCover && /^https?:/.test(url)) {
     // A page frozen by a dialog never answers: do not let it stall the lock.
     await within(chrome.scripting.executeScript({ target: { tabId: tab.id }, func: installCover, args: [COVER_ID, t('lockTitle')] }).catch(() => {}), 800);
@@ -150,14 +152,19 @@ async function coverTab(tab, { withCover = false } = {}) {
   await within(chrome.tabs.update(tab.id, { url: lockBase() }).catch(() => {}), 1500);
 }
 async function coverAll() {
-  const tabs = await chrome.tabs.query({});
-  await Promise.all(tabs.map((tab) => coverTab(tab, { withCover: true })));
-  // A "Leave site?" dialog can hold a navigation: retry once, the cover stays meanwhile.
-  setTimeout(() => sweepIfLocked().catch(() => {}), 2500);
+  try {
+    const tabs = await chrome.tabs.query({});
+    await Promise.allSettled(tabs.map((tab) => coverTab(tab, { withCover: true })));
+  } finally {
+    // A "Leave site?" dialog can hold a navigation: check again, the cover stays meanwhile.
+    setTimeout(() => sweepIfLocked().catch(() => {}), 2500);
+  }
 }
+/** Covers every tab whose *committed* page is not the lock page. */
 async function sweepIfLocked() {
   if (!(await isLocked())) return;
-  for (const tab of await chrome.tabs.query({})) if (!isLockPage(tab.pendingUrl || tab.url)) await coverTab(tab);
+  const tabs = await chrome.tabs.query({});
+  await Promise.allSettled(tabs.filter((tab) => !isLockPage(tab.url)).map((tab) => coverTab(tab, { withCover: true })));
 }
 
 /** Ends every temporary grant; covers all tabs if the profile lock is on. */
@@ -166,7 +173,7 @@ function lockNow() {
     const cfg = await getCfg();
     const sess = await getSess();
     const hadWindow = sess.dlUntil > Date.now();
-    settingsGrants.clear();
+    revokeSettings();
     await chrome.storage.session.set({ unlocked: false, dlUntil: 0, blurredAt: 0 });
     await Promise.allSettled([setAllowRule(false), refreshBadge(), lockActive(cfg) ? coverAll() : null]);
     chrome.notifications?.clear('dl-blocked');
@@ -197,16 +204,15 @@ function unlock(pin) {
     const r = await attempt(cfg, 'profile', pin);
     if (!r.ok) return r;
     await setAllowRule(true);
-    await chrome.storage.session.set({ unlocked: true, blurredAt: 0 });
+    await chrome.storage.session.set({ unlocked: true });
     const { targets } = await getSess();
-    for (const tab of await chrome.tabs.query({})) {
-      if (isLockPage(tab.pendingUrl || tab.url)) {
-        await chrome.tabs.update(tab.id, { url: targets[tab.id] || 'chrome://newtab/' }).catch(() => {});
-      } else if (/^https?:/.test(tab.url || '')) { // held by a "Leave site?" dialog: just uncover
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: removeCover, args: [COVER_ID] }).catch(() => {});
-      }
-    }
-    await editTargets((targets) => { for (const k of Object.keys(targets)) delete targets[k]; });
+    // Bounded per tab, so a stalled page cannot hold up a lock queued behind this unlock.
+    await Promise.allSettled((await chrome.tabs.query({})).map((tab) => {
+      if (isLockPage(tab.pendingUrl || tab.url)) return within(chrome.tabs.update(tab.id, { url: targets[tab.id] || 'chrome://newtab/' }), 1500);
+      if (/^https?:/.test(tab.url || '')) return within(chrome.scripting.executeScript({ target: { tabId: tab.id }, func: removeCover, args: [COVER_ID] }), 800);
+      return null;
+    }));
+    await within(editTargets((targets) => { for (const k of Object.keys(targets)) delete targets[k]; }), 1000);
     return { ok: true };
   });
 }
@@ -222,16 +228,28 @@ async function downloadsBlockedNow() {
     return true; // fail closed
   }
 }
-const handled = new Set();
-async function blockDownload(item) {
-  if (handled.has(item.id)) return;
-  handled.add(item.id);
-  await chrome.downloads.cancel(item.id).catch(() => {});
+// One cancellation per download, shared by both listeners.
+const inFlight = new Map();
+function blockDownload(item) {
+  if (!inFlight.has(item.id)) {
+    inFlight.set(item.id, cancelDownload(item).finally(() => setTimeout(() => inFlight.delete(item.id), 60000)));
+  }
+  return inFlight.get(item.id);
+}
+async function cancelDownload(item) {
+  let state = 'in_progress';
+  for (let i = 0; i < 3 && state === 'in_progress'; i++) {
+    await chrome.downloads.cancel(item.id).catch(() => {});
+    [{ state } = { state: 'interrupted' }] = await chrome.downloads.search({ id: item.id }).catch(() => [{}]);
+    if (state === 'in_progress') await new Promise((r) => setTimeout(r, 200));
+  }
+  if (state === 'complete') { notify('dl-blocked', t('notifyBlockedTitle'), t('notifyNotStopped')); return; }
   await chrome.downloads.erase({ id: item.id }).catch(() => {});
   // Generic text: a shared desktop's notification history must not list file names.
   const cfg = await getCfg().catch(() => DEFAULTS);
   const canOpen = cfg.downloads.block && cfg.downloads.windowAllowed && !(await isLocked(cfg).catch(() => true));
-  notify('dl-blocked', t('notifyBlockedTitle'), t(canOpen ? 'notifyBlockedBodyWindow' : 'notifyBlockedBody'));
+  const body = !canOpen ? 'notifyBlockedBody' : cfg.lock.pin ? 'notifyBlockedBodyWindow' : 'notifyBlockedBodyWindowAdmin';
+  notify('dl-blocked', t('notifyBlockedTitle'), t(body));
 }
 chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   let settled = false;
@@ -290,7 +308,8 @@ function notify(id, title, message) {
 async function checkInactivity() {
   const cfg = await getCfg();
   const sess = await getSess();
-  const grantOpen = (lockActive(cfg) && sess.unlocked) || sess.dlUntil > Date.now();
+  const settingsOpen = [...settingsGrants.values()].some((g) => g.until > Date.now());
+  const grantOpen = (lockActive(cfg) && sess.unlocked) || sess.dlUntil > Date.now() || settingsOpen;
   if (grantOpen && sess.blurredAt && Date.now() - sess.blurredAt >= cfg.lock.idleMin * 60 * 1000) await lockNow();
 }
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
@@ -308,12 +327,14 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'focus-check') return checkInactivity();
   if (alarm.name !== 'dl-tick') return;
-  const { dlUntil } = await getSess();
-  if (dlUntil && dlUntil <= Date.now()) {
-    await chrome.storage.session.set({ dlUntil: 0 });
-    notify('dl-closed', t('notifyWindowClosedTitle'), t('notifyWindowClosedBody'));
-  }
-  await refreshBadge();
+  await serial(async () => {
+    const { dlUntil } = await getSess();
+    if (dlUntil && dlUntil <= Date.now()) {
+      await chrome.storage.session.set({ dlUntil: 0 });
+      notify('dl-closed', t('notifyWindowClosedTitle'), t('notifyWindowClosedBody'));
+    }
+    await refreshBadge();
+  });
 });
 
 // ---------- settings ----------
@@ -334,6 +355,8 @@ function settingsOpenFor(cfg, sender) {
   const g = grantOf(sender);
   return !!g && g.until > Date.now();
 }
+// Ends every grant but keeps the pages connected, so they can ask for the PIN again.
+function revokeSettings() { for (const g of settingsGrants.values()) g.until = 0; }
 function grantSettings(sender) {
   const g = grantOf(sender);
   if (g) g.until = Date.now() + SETTINGS_TTL_MS;
@@ -351,7 +374,7 @@ async function status(sender) {
     lock: { enabled: cfg.lock.enabled, hasPin: !!cfg.lock.pin, idleMin: cfg.lock.idleMin, locked: lockActive(cfg) && !sess.unlocked },
     adminPin: !!cfg.adminPin,
     downloads: { ...cfg.downloads, openUntil: sess.dlUntil > now ? sess.dlUntil : 0 },
-    settings: { guard: kind, open: settingsOpenFor(cfg, sender), until: grantOf(sender)?.until || 0 },
+    settings: { guard: kind, open: settingsOpenFor(cfg, sender), until: kind && grantOf(sender)?.until > now ? grantOf(sender).until : 0 },
     lockoutSecs: { profile: wait('profile'), admin: wait('admin') },
   };
 }
@@ -377,6 +400,7 @@ function saveSettings(p, sender) {
     if (await isLocked(cfg)) return { ok: false, error: 'locked' };
     const wasActive = lockActive(cfg);
     const hadGuard = !!guardKind(cfg);
+    const guardBefore = JSON.stringify(pinOf(cfg, guardKind(cfg)) || null);
 
     if (typeof p.label === 'string') cfg.label = p.label.trim().slice(0, 40);
     if (p.newProfilePin != null) {
@@ -411,8 +435,13 @@ function saveSettings(p, sender) {
     if (!cfg.downloads.block || !cfg.downloads.windowAllowed) await chrome.storage.session.set({ dlUntil: 0 });
     else if (sess.dlUntil) await chrome.storage.session.set({ dlUntil: Math.min(sess.dlUntil, Date.now() + cfg.downloads.windowMin * 60 * 1000) });
     await refreshBadge();
-    // The very first guard PIN must not lock its author out of the page they are on.
-    if (!hadGuard && guardKind(cfg)) grantSettings(sender);
+    // A new or changed guard PIN ends every other settings page's access; the page that made
+    // the change keeps going (the very first guard PIN must not lock its author out).
+    if (JSON.stringify(pinOf(cfg, guardKind(cfg)) || null) !== guardBefore) {
+      const mine = grantOf(sender)?.until;
+      revokeSettings();
+      if (guardKind(cfg) && (mine || !hadGuard)) grantSettings(sender);
+    }
     return { ok: true, status: await status(sender) };
   });
 }
@@ -423,6 +452,7 @@ function resetAll(sender) {
     if (!settingsOpenFor(cfg, sender)) return { ok: false, error: 'settingsLocked' };
     if (await isLocked(cfg)) return { ok: false, error: 'locked' };
     await chrome.storage.local.remove('cfg');
+    revokeSettings();
     await chrome.storage.session.set({ unlocked: false, dlUntil: 0, targets: {} });
     await setRedirectRule(false);
     await setAllowRule(false);
@@ -479,7 +509,7 @@ const HANDLERS = {
   openDownloads: (m) => openDownloadWindow(m.pin),
   closeDownloads: () => closeDownloadWindow(),
   openSettings: (m, sender) => openSettings(m.pin, sender),
-  closeSettings: async (_m, sender) => { const g = grantOf(sender); if (g) g.until = 0; return { ok: true }; },
+  closeSettings: (_m, sender) => serial(async () => { const g = grantOf(sender); if (g) g.until = 0; return { ok: true }; }),
   saveSettings: (m, sender) => saveSettings(m.patch || {}, sender),
   reset: (_m, sender) => resetAll(sender),
 };

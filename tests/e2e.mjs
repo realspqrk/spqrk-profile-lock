@@ -12,7 +12,8 @@ import { launch, sleep } from './cdp.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EXT = join(ROOT, 'extension');
-const SCRATCH = resolve(process.argv[2] || join(ROOT, '.e2e'));
+// Every run gets its own folder below the given scratch dir; only that folder is written.
+const SCRATCH = join(resolve(process.argv[2] || join(ROOT, '.e2e')), `run-${Date.now().toString(36)}`);
 const UDD = join(SCRATCH, 'udd');
 const DL = join(SCRATCH, 'downloads');
 const SHOTS = join(SCRATCH, 'shots');
@@ -62,7 +63,6 @@ async function start(extraArgs = []) {
 }
 
 async function main() {
-  for (const d of [UDD, DL, SHOTS]) rmSync(d, { recursive: true, force: true }); // only our own folders
   mkdirSync(join(UDD, 'Default'), { recursive: true });
   mkdirSync(DL, { recursive: true });
   mkdirSync(SHOTS, { recursive: true });
@@ -128,7 +128,13 @@ async function main() {
   check('gate: profile PIN opens (no admin PIN yet)', await gate(PIN));
   check('save without session is refused', (await msg(optId, { type: 'closeSettings' })) && (await msg(optId, { type: 'saveSettings', patch: { blockDownloads: false } })).error === 'settingsLocked');
   await gate(PIN);
+  const optB = await b.open(ext('pages/options.html'));
+  await sleep(800);
+  check('other settings tab: profile PIN opens it', (await msg(optB, { type: 'openSettings', pin: PIN })).ok);
   await b.eval(optId, `(async()=>{document.getElementById('adminPin').value='${ADMIN}';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1500))})()`);
+  check('new admin PIN ends the other tab\'s access', (await msg(optB, { type: 'saveSettings', patch: { blockDownloads: false } })).error === 'settingsLocked');
+  check('the tab that set the admin PIN stays open', (await status(optId)).settings.open);
+  await b.send('Target.closeTarget', { targetId: optB });
   s = await status(optId);
   check('admin PIN set: it now guards settings', s.adminPin && s.settings.guard === 'admin');
   await msg(optId, { type: 'closeSettings' });
@@ -210,6 +216,8 @@ async function main() {
 }
 
 try { await main(); } catch (e) { check('harness', false, e.stack); try { await b?.close(); } catch {} }
+await sleep(1000);
+rmSync(UDD, { recursive: true, force: true, maxRetries: 5 }); // the throwaway profile; shots stay
 server.close();
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} passed. Screenshots: ${SHOTS}`);

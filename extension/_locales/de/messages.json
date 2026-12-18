@@ -170,7 +170,7 @@
     "message": "Downloads vorübergehend erlauben"
   },
   "cardWindowDesc": {
-    "message": "Mit der Profil-PIN lassen sich Downloads kurz freigeben. Die Freigabe endet nach der gewählten Dauer, beim Sperren des Profils und beim Browser-Neustart."
+    "message": "Mit der Profil-PIN lassen sich Downloads kurz freigeben (ohne Profil-PIN mit der Admin-PIN). Die Freigabe endet nach der gewählten Dauer, beim Sperren des Profils und beim Browser-Neustart."
   },
   "cardWindowMinTitle": {
     "message": "Dauer der Download-Freigabe"
@@ -191,10 +191,10 @@
     "message": "Gesamten Schutz entfernen"
   },
   "cardResetDesc": {
-    "message": "Löscht PINs und Einstellungen dieses Profils."
+    "message": "Löscht PINs und Einstellungen dieses Profils sofort, ohne Speichern."
   },
   "reset": {
-    "message": "Entfernen"
+    "message": "Sofort entfernen"
   },
   "save": {
     "message": "Speichern"
@@ -224,7 +224,7 @@
     "message": "In diesem Profil nicht erlaubt."
   },
   "confirmReset": {
-    "message": "Wirklich entfernen?"
+    "message": "Wirklich sofort entfernen?"
   },
   "notifyBlockedTitle": {
     "message": "Download blockiert"
@@ -263,7 +263,7 @@
     "message": "Downloads sind in diesem Profil gesperrt. Die Praxisverwaltung kann das ändern."
   },
   "setSubNamed": {
-    "message": "Profil „$NAME$“. Die Einstellungen gelten nur für dieses Browser-Profil.",
+    "message": "Anzeigename „$NAME$“. Gilt nur für dieses Browser-Profil: vor dem Speichern im Profilmenü prüfen, ob es das richtige ist.",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -279,9 +279,6 @@
   },
   "removeAdminPin": {
     "message": "Admin-PIN entfernen"
-  },
-  "undoRemove": {
-    "message": "Doch behalten"
   },
   "removeProfilePinNote": {
     "message": "Wird beim Speichern entfernt. Die Profilsperre wird dabei ausgeschaltet."
@@ -311,9 +308,27 @@
     "message": "Die Admin-PIN muss aus 4 bis 12 Ziffern bestehen."
   },
   "notifyBlockedBodyWindow": {
-    "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, Profil-PIN eingeben und die Datei erneut herunterladen."
+    "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, die Profil-PIN eingeben, „Downloads erlauben“ wählen und die Datei erneut herunterladen."
   },
   "notifyWindowLockedBody": {
     "message": "Downloads wurden beim Sperren des Profils wieder gesperrt."
+  },
+  "notifyNotStopped": {
+    "message": "Ein Download war schon fertig, bevor er gestoppt werden konnte. Bitte den Download-Ordner prüfen."
+  },
+  "notifyBlockedBodyWindowAdmin": {
+    "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, die Admin-PIN eingeben, „Downloads erlauben“ wählen und die Datei erneut herunterladen."
+  },
+  "popDlBlockedAgain": {
+    "message": "Downloads sind wieder gesperrt."
+  },
+  "errDisconnected": {
+    "message": "Keine Verbindung zu Profile Lock. Bitte erneut versuchen."
+  },
+  "undoRemoveProfilePin": {
+    "message": "Profil-PIN behalten"
+  },
+  "undoRemoveAdminPin": {
+    "message": "Admin-PIN behalten"
   }
 }

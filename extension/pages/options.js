@@ -15,30 +15,55 @@ $('version').textContent = 'v' + chrome.runtime.getManifest().version;
 let port;
 function connect() {
   port = chrome.runtime.connect({ name: 'settings' });
-  port.onDisconnect.addListener(() => { setTimeout(() => { connect(); render(); }, 200); });
+  port.onDisconnect.addListener(() => setTimeout(() => { connect(); refresh(); }, 200));
 }
 connect();
 setInterval(() => port?.postMessage('ping'), 20000);
 
 const errText = (e) => t('err' + e[0].toUpperCase() + e.slice(1));
-function say(text) { $('msg').textContent = text; }
+const say = (text) => { $('msg').textContent = text; };
 function setState(kind) {
   $('state').className = 'state' + (kind === 'dirty' ? ' is-dirty' : kind === 'ok' ? ' is-ok' : '');
   $('state').textContent = kind === 'dirty' ? t('dirty') : kind === 'ok' ? t('saved') : t('clean');
 }
-const staged = { removeProfilePin: false, removeAdminPin: false };
 
-let state;
+// ---------- form <-> draft ----------
+const FIELDS = { label: 'value', lockEnabled: 'checked', idleMin: 'value', blockDownloads: 'checked', windowAllowed: 'checked', windowMin: 'value' };
+const staged = { removeProfilePin: false, removeAdminPin: false };
+let lockBeforeRemove = false;
+function readDraft() {
+  const d = { staged: { ...staged } };
+  for (const [id, prop] of Object.entries(FIELDS)) d[id] = $(id)[prop];
+  if (staged.removeProfilePin) d.lockEnabled = lockBeforeRemove;
+  return d;
+}
+function applyDraft(d) {
+  for (const [id, prop] of Object.entries(FIELDS)) $(id)[prop] = d[id];
+  for (const k of Object.keys(staged)) if (d.staged[k] && !$(k).hidden) stage(k, true);
+  syncEnabled();
+  setState('dirty');
+}
+let dirty = false;
+let draft = null; // survives an expired or revoked grant; PIN fields never do
+
+// ---------- render ----------
+let shownOpen = null;
 let expiry = 0;
+async function refresh() {
+  const s = await send({ type: 'status' }).catch(() => null);
+  if (s && s.settings.open !== shownOpen) render(s);
+}
 async function render(s) {
-  state = s ?? (await send({ type: 'status' }));
-  const gated = !state.settings.open;
-  $('gate').hidden = !gated;
-  $('settings').hidden = gated;
+  const state = s ?? (await send({ type: 'status' }));
+  const open = state.settings.open;
+  if (shownOpen && !open && dirty) draft = readDraft();
+  shownOpen = open;
+  $('gate').hidden = open;
+  $('settings').hidden = !open;
   clearTimeout(expiry);
-  if (gated) {
+  disarmReset();
+  if (!open) {
     for (const id of ['profilePin', 'adminPin']) $(id).value = '';
-    unstage();
     const admin = state.settings.guard === 'admin';
     $('gateSub').textContent = admin ? t('setGateAdmin') : t('setGateProfile');
     $('gatePin').placeholder = $('gatePinLabel').textContent = admin ? t('pinAdmin') : t('pinProfile');
@@ -51,7 +76,7 @@ async function render(s) {
   $('grant').hidden = !state.settings.until;
   if (state.settings.until) {
     $('grant').textContent = t('settingsOpenUntil', [fmtTime(state.settings.until)]);
-    expiry = setTimeout(() => { $('gateMsg').textContent = t('errSettingsLocked'); render(); }, state.settings.until - Date.now() + 500);
+    expiry = setTimeout(() => { $('gateMsg').textContent = t('errSettingsLocked'); refresh(); }, state.settings.until - Date.now() + 500);
   }
   $('lockEnabled').checked = state.lock.enabled;
   $('label').value = state.label;
@@ -66,8 +91,11 @@ async function render(s) {
   $('adminPin').placeholder = state.adminPin ? '••••' : '';
   $('removeAdminPin').hidden = !state.adminPin;
   $('closeSettings').hidden = !state.settings.guard;
-  unstage();
+  for (const k of Object.keys(staged)) stage(k, false);
   syncEnabled();
+  dirty = false;
+  setState('clean');
+  if (draft) { applyDraft(draft); dirty = true; draft = null; }
 }
 function syncEnabled() {
   const block = $('blockDownloads').checked;
@@ -79,17 +107,24 @@ function syncEnabled() {
 }
 $('blockDownloads').addEventListener('change', syncEnabled);
 $('windowAllowed').addEventListener('change', syncEnabled);
-$('settings').addEventListener('input', () => { setState('dirty'); say(''); });
+$('settings').addEventListener('input', () => { dirty = true; setState('dirty'); say(''); });
+window.addEventListener('focus', refresh);
 
 // Removing a PIN is staged until Save, like every other change on this page.
 function stage(key, on) {
   staged[key] = on;
-  $(key).textContent = on ? t('undoRemove') : t(key);
+  const profile = key === 'removeProfilePin';
+  $(key).textContent = on ? t(profile ? 'undoRemoveProfilePin' : 'undoRemoveAdminPin') : t(key);
+  $(key).setAttribute('aria-describedby', key + 'Note');
   $(key + 'Note').hidden = !on;
-  $(key === 'removeProfilePin' ? 'profilePin' : 'adminPin').disabled = on;
+  $(profile ? 'profilePin' : 'adminPin').disabled = on;
+  if (profile) { // the lock cannot stay on without a profile PIN: show that before saving
+    if (on) { lockBeforeRemove = $('lockEnabled').checked; $('lockEnabled').checked = false; }
+    else if ($('lockEnabled').disabled) $('lockEnabled').checked = lockBeforeRemove;
+    $('lockEnabled').disabled = on;
+  }
 }
-function unstage() { stage('removeProfilePin', false); stage('removeAdminPin', false); setState('clean'); }
-for (const key of Object.keys(staged)) $(key).onclick = () => { stage(key, !staged[key]); setState('dirty'); };
+for (const key of Object.keys(staged)) $(key).onclick = () => { stage(key, !staged[key]); dirty = true; setState('dirty'); };
 
 $('save').onclick = async () => {
   const patch = {
@@ -105,7 +140,8 @@ $('save').onclick = async () => {
   if (staged.removeAdminPin) patch.removeAdminPin = true;
   else if ($('adminPin').value) patch.newAdminPin = $('adminPin').value;
   $('save').disabled = true;
-  const r = await send({ type: 'saveSettings', patch }).finally(() => { $('save').disabled = false; });
+  const r = await send({ type: 'saveSettings', patch }).catch(() => ({ ok: false, error: 'disconnected' })).finally(() => { $('save').disabled = false; });
+  for (const id of ['profilePin', 'adminPin']) $(id).removeAttribute('aria-invalid');
   if (r.ok) {
     say('');
     $('profilePin').value = ''; $('adminPin').value = '';
@@ -116,25 +152,28 @@ $('save').onclick = async () => {
   if (r.error === 'settingsLocked') { $('gateMsg').textContent = t('errSettingsLocked'); return render(); }
   say(errText(r.error));
   const field = { pinFormatProfile: 'profilePin', pinFormatAdmin: 'adminPin', needProfilePin: 'profilePin' }[r.error];
-  if (field) { $(field).setAttribute('aria-invalid', 'true'); $(field).focus(); }
+  if (field) { $(field).setAttribute('aria-invalid', 'true'); $(field).setAttribute('aria-describedby', 'msg'); $(field).focus(); }
 };
 for (const id of ['profilePin', 'adminPin']) $(id).addEventListener('input', () => $(id).removeAttribute('aria-invalid'));
 
-$('closeSettings').onclick = async () => { await send({ type: 'closeSettings' }); say(''); $('gateMsg').textContent = ''; render(); };
+$('closeSettings').onclick = async () => { await send({ type: 'closeSettings' }); say(''); $('gateMsg').textContent = ''; dirty = false; render(); };
 
 const gate = pinForm({
   form: $('gateForm'), input: $('gatePin'), msg: $('gateMsg'),
   submit: (pin) => send({ type: 'openSettings', pin }),
+  errorText: (r) => (r?.error === 'settingsLocked' ? t('errDisconnected') : r?.error ? errText(r.error) : t('wrongPin')),
   onOk: () => render(),
 });
 
-// Two-step remove instead of a native confirm() dialog.
+// Two-step remove instead of a native confirm() dialog. Acts at once, without Save.
 let armed = false;
+let armTimer = 0;
+function disarmReset() { armed = false; clearTimeout(armTimer); $('reset').textContent = t('reset'); }
 $('reset').onclick = async () => {
-  if (!armed) { armed = true; $('reset').textContent = t('confirmReset'); setTimeout(() => { armed = false; $('reset').textContent = t('reset'); }, 5000); return; }
-  const r = await send({ type: 'reset' });
-  armed = false; $('reset').textContent = t('reset');
-  if (r.ok) { await render(r.status); setState('ok'); } else say(errText(r.error));
+  if (!armed) { armed = true; $('reset').textContent = t('confirmReset'); armTimer = setTimeout(disarmReset, 5000); return; }
+  disarmReset();
+  const r = await send({ type: 'reset' }).catch(() => ({ ok: false, error: 'disconnected' }));
+  if (r.ok) { $('profilePin').value = ''; $('adminPin').value = ''; draft = null; await render(r.status); setState('ok'); } else say(errText(r.error));
 };
 
 render();

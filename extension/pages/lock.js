@@ -1,7 +1,7 @@
 import { localize, send, t } from '../lib/i18n.js';
 import { pinForm } from '../lib/pinfield.js';
 
-if (window.top !== window) document.documentElement.replaceChildren(); // never inside a frame
+if (window.top !== window) { document.documentElement.replaceChildren(); throw new Error('framed'); } // never inside a frame
 // A network redirect passes the blocked address in the fragment: hand it to the worker and
 // take it out of the address bar and history at once.
 const passed = location.hash.slice(1);

@@ -170,7 +170,7 @@
     "message": "Allow temporary downloads"
   },
   "cardWindowDesc": {
-    "message": "The profile PIN can allow downloads for a short time. It ends after the chosen duration, when the profile locks and when the browser restarts."
+    "message": "The profile PIN can allow downloads for a short time (the admin PIN if no profile PIN is set). It ends after the chosen duration, when the profile locks and when the browser restarts."
   },
   "cardWindowMinTitle": {
     "message": "Temporary download duration"
@@ -191,10 +191,10 @@
     "message": "Remove all protection"
   },
   "cardResetDesc": {
-    "message": "Deletes the PINs and settings of this profile."
+    "message": "Deletes the PINs and settings of this profile at once, without saving."
   },
   "reset": {
-    "message": "Remove"
+    "message": "Remove now"
   },
   "save": {
     "message": "Save"
@@ -224,7 +224,7 @@
     "message": "Not allowed in this profile."
   },
   "confirmReset": {
-    "message": "Really remove?"
+    "message": "Really remove now?"
   },
   "notifyBlockedTitle": {
     "message": "Download blocked"
@@ -263,7 +263,7 @@
     "message": "Downloads are blocked in this profile. The administrator can change this."
   },
   "setSubNamed": {
-    "message": "Profile “$NAME$”. Settings apply to this browser profile only.",
+    "message": "Display name “$NAME$”. Applies only to this browser profile: check the profile menu before saving that it is the right one.",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -279,9 +279,6 @@
   },
   "removeAdminPin": {
     "message": "Remove admin PIN"
-  },
-  "undoRemove": {
-    "message": "Keep it"
   },
   "removeProfilePinNote": {
     "message": "Removed when you save. This also turns the profile lock off."
@@ -311,9 +308,27 @@
     "message": "The admin PIN must have 4 to 12 digits."
   },
   "notifyBlockedBodyWindow": {
-    "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the profile PIN and download the file again."
+    "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the profile PIN, choose “Allow downloads” and download the file again."
   },
   "notifyWindowLockedBody": {
     "message": "Downloads were blocked again when the profile locked."
+  },
+  "notifyNotStopped": {
+    "message": "A download had already finished before it could be stopped. Please check the downloads folder."
+  },
+  "notifyBlockedBodyWindowAdmin": {
+    "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the admin PIN, choose “Allow downloads” and download the file again."
+  },
+  "popDlBlockedAgain": {
+    "message": "Downloads are blocked again."
+  },
+  "errDisconnected": {
+    "message": "No connection to Profile Lock. Please try again."
+  },
+  "undoRemoveProfilePin": {
+    "message": "Keep profile PIN"
+  },
+  "undoRemoveAdminPin": {
+    "message": "Keep admin PIN"
   }
 }

@@ -1,24 +1,30 @@
 // Minimal Chrome DevTools Protocol driver for Brave (no dependencies, Node 22+).
 // Always runs a throwaway --user-data-dir, so the real browser profiles are never touched.
 import { spawn } from 'node:child_process';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 export const BRAVE = process.env.BRAVE_EXE || 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch({ userDataDir, port = 9333, args = [], headless = false }) {
+export async function launch({ userDataDir, args = [], headless = false }) {
+  // Port 0: the browser picks a free port and writes it to DevToolsActivePort in its own
+  // user-data dir, so we can never attach to some other browser.
+  const portFile = join(userDataDir, 'DevToolsActivePort');
+  rmSync(portFile, { force: true });
   const proc = spawn(BRAVE, [
-    `--user-data-dir=${userDataDir}`, `--remote-debugging-port=${port}`,
+    `--user-data-dir=${userDataDir}`, '--remote-debugging-port=0',
     '--no-first-run', '--no-default-browser-check', '--disable-features=BraveRewards',
     ...(headless ? ['--headless=new'] : []), ...args,
   ], { stdio: 'ignore' });
   let ver;
-  for (let i = 0; i < 60 && !ver; i++) {
+  for (let i = 0; i < 60 && !ver && proc.exitCode === null; i++) {
     await sleep(500);
+    let port;
+    try { port = Number(readFileSync(portFile, 'utf8').split('\n')[0]); } catch { continue; }
     ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json()).catch(() => null);
   }
-  if (!ver) { proc.kill(); throw new Error('Brave did not expose CDP'); }
-  // The port must belong to the browser we just started, not to one left over.
-  if (proc.exitCode !== null) throw new Error(`Brave exited (${proc.exitCode}); port ${port} may be taken by another browser`);
+  if (!ver) { proc.kill(); throw new Error(`Brave did not expose CDP (exit ${proc.exitCode})`); }
   const ws = new WebSocket(ver.webSocketDebuggerUrl);
   const pending = new Map();
   const listeners = new Set();

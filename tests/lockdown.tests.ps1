@@ -2,7 +2,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\lockdown.tests.ps1
 $ErrorActionPreference = 'Stop'
 $script = Join-Path $PSScriptRoot '..\scripts\brave-lockdown.ps1'
-$base = "HKCU:\Software\SPQRK-Test\lockdown-$PID"   # unique per run; only this branch is deleted
+$base = "HKCU:\Software\SPQRK-Test\lockdown-$([guid]::NewGuid().ToString('N').Substring(0, 12))"   # unique per run; only this branch is deleted
 $root = "$base\Brave"
 $state = "$base\State"
 $id = 'abcdefghijklmnopabcdefghijklmnop'
@@ -54,14 +54,40 @@ try {
   Check 'undo removes only our forcelist entry' ($fl.'1' -eq $other -and $null -eq $fl.'2')
   Check 'undo clears the ownership record' (-not (Test-Path $state))
 
+  # Owned value tightened by someone else, then re-applied: theirs, kept by apply and undo.
+  Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+  Run -Apply -BlockDangerousDownloads
+  New-ItemProperty $root -Name 'DownloadRestrictions' -Value 3 -PropertyType DWord -Force | Out-Null
+  Run -Apply -BlockDangerousDownloads
+  Check 'reapply does not overwrite a value tightened since' ((Val 'DownloadRestrictions') -eq 3)
+  Run -Undo
+  Check 'undo keeps a value tightened since' ((Val 'DownloadRestrictions') -eq 3)
+  Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+
+  # 4 (malicious) is not weaker than 1 (dangerous types): kept.
+  New-Item $root -Force | Out-Null
+  New-ItemProperty $root -Name 'DownloadRestrictions' -Value 4 -PropertyType DWord | Out-Null
+  Run -Apply -BlockDangerousDownloads
+  Check 'existing DownloadRestrictions=4 is kept' ((Val 'DownloadRestrictions') -eq 4)
+  Run -Undo
+  Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+
+  # A different ID while ours is installed: refused.
+  Run -Apply -ExtensionId $id
+  $refused = $false
+  try { & $script -Apply -ExtensionId 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -RegistryRoot $root -StateRoot $state 3>$null 6>$null | Out-Null } catch { $refused = $true }
+  Check 'apply with a different ID is refused until undo' ($refused)
+  Run -Undo
+  Check 'undo after the refusal removes our entry' (-not (Test-Path "$root\ExtensionInstallForcelist"))
+
   # An entry for our ID that the script did not add stays on undo.
-  Remove-Item $root -Recurse -Force
+  Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
   New-Item "$root\ExtensionInstallForcelist" -Force | Out-Null
   New-ItemProperty "$root\ExtensionInstallForcelist" -Name '1' -Value "$id;https://clients2.google.com/service/update2/crx" -PropertyType String | Out-Null
   Run -Apply -ExtensionId $id
   Run -Undo
   Check 'pre-existing entry for our ID survives undo' ((Get-ItemProperty "$root\ExtensionInstallForcelist").'1' -like "$id;*")
-  Remove-Item $root -Recurse -Force
+  Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
 
   Run -Apply
   Run -Undo

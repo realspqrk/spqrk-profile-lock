@@ -9,7 +9,7 @@ import { launch, sleep } from '../tests/cdp.mjs';
 const icons = resolve(dirname(fileURLToPath(import.meta.url)), '../extension/icons');
 const svg = readFileSync(join(icons, 'icon.svg'), 'utf8');
 const tmp = mkdtempSync(join(tmpdir(), 'pl-icons-'));
-const b = await launch({ userDataDir: join(tmp, 'udd'), port: 9334, headless: true });
+const b = await launch({ userDataDir: join(tmp, 'udd'), headless: true });
 try {
   for (const size of [16, 32, 48, 128]) {
     const html = join(tmp, `i${size}.html`);

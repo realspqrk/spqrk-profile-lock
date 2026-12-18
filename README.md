@@ -32,6 +32,7 @@ account. A deterrent against normal users, not encryption: see "Limits".
 - Native side panels (Leo AI chat history, reading list) are not covered: disable Leo by policy where chats may be sensitive (`BraveAIChatEnabled=0`).
 - Downloads that bypass Chromium's download manager (Save Page As, saving an edited PDF from the viewer) may not be stopped; `DownloadRestrictions` does not cover them either. For a hard block use OS-level controls.
 - A page with a "Leave site?" dialog keeps its cover but stays loaded until the dialog is answered.
+- Unlock returns each tab to its page within one browser session. After a restart while locked, tabs open as new tab pages: no addresses are written to disk.
 
 ## Develop
 
