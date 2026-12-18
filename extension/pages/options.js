@@ -314,7 +314,7 @@ const setupSay = (text, error = false) => { $('setupMsg').textContent = text; $(
 const fmtWhen = (ms) => new Date(ms).toLocaleString(chrome.i18n.getUILanguage(), { dateStyle: 'short', timeStyle: 'short' });
 let adminNames = [];
 let fileSetups = []; // entries of the last imported file, all checked: [{ name, spec }]
-let fileName = '';
+let importSeq = 0; // the newest import; an older one finishing later no longer counts
 let lastState = null;
 let waitTimer = 0;
 
@@ -322,7 +322,7 @@ function fillPick() {
   const keep = $('setupPick').value;
   const opts = [new Option(t('setupPickPlaceholder'), '')];
   for (const n of adminNames) opts.push(new Option(t('setupFromAdmin', [n]), 'm:' + n));
-  fileSetups.forEach((f, i) => opts.push(new Option(f.name ? t('setupFromFile', [f.name, fileName]) : t('setupFileSingle', [fileName]), 'f:' + i)));
+  fileSetups.forEach((f, i) => opts.push(new Option(f.name ? t('setupFromFile', [f.name, f.file]) : t('setupFileSingle', [f.file]), 'f:' + i)));
   $('setupPick').replaceChildren(...opts);
   $('setupPick').value = opts.some((o) => o.value === keep) ? keep : '';
   $('setupPickRow').hidden = opts.length === 1;
@@ -406,10 +406,13 @@ async function askFresh(link, rev, late = false) {
   // Only an untouched form is refreshed: unsaved input here (fields, typed PINs, staged
   // removals) stays exactly as it is, so Abbrechen keeps it and Save keeps its own checks.
   const behind = st.changeId !== shownChange;
-  if (behind && !dirty) await render(st);
+  if (behind && !dirty) await render(st); // also lists the templates again
+  else await loadSetups(st);
+  // The link's template is gone meanwhile (policy changed): no confirmation for it.
+  if (link && !adminNames.includes(link)) { closeConfirm(); setupSay(t('errSetupMissing', [link]), true); return; }
   if (link) $('setupPick').value = 'm:' + link;
   syncPick();
-  if (!$('setupPick').value) return;
+  if (!$('setupPick').value) { closeConfirm(); return; }
   confirmLink = link;
   confirmRev = st.changeId; // "Ersetzen" replaces these saved settings, or asks again
   if (link) { sessionStorage.setItem('confirmLink', link); sessionStorage.setItem('confirmRev', st.changeId); }
@@ -477,7 +480,9 @@ async function applyPicked(ifChange, link = null) {
   if (!v) return;
   const label = $('setupPick').selectedOptions[0]?.text || '';
   const f = fileSetups[Number(v.slice(2))];
-  const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: f?.spec, label: f?.name || '', file: fileName };
+  if (v.startsWith('f:') && !f) { closeConfirm(); syncPick(); setupSay(t('setupPickChanged'), true); return; } // its file is gone
+  // A file entry carries its own file name: what is shown, confirmed and stored is one source.
+  const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: f.spec, label: f.name || '', file: f.file };
   m.ifChange = ifChange;
   // Whatever was applied replaces a setup link still waiting for its template.
   dropPending();
@@ -523,27 +528,31 @@ $('importFile').onchange = async () => {
   const file = $('importFile').files[0];
   $('importFile').value = '';
   if (!file) return;
-  closeConfirm();
-  // A refused file also drops the previous one: nothing stale stays selectable.
+  const seq = ++importSeq;
+  // The previous file is dropped at once: nothing of it stays selectable while this one is read.
+  // A link's confirmation stays (it is about its own template).
+  if (!confirmPick?.value.startsWith('m:')) closeConfirm();
   fileSetups = [];
-  fileName = file.name;
-  const r = file.size > 1_000_000 ? { ok: false, reason: 'size' } : readSetupFile(await fileText(file));
+  fillPick();
+  let r;
+  try { r = file.size > 1_000_000 ? { ok: false, reason: 'size' } : readSetupFile(await fileText(file)); }
+  catch { r = { ok: false, reason: 'read' }; } // e.g. removed media, a share that went away
+  if (seq !== importSeq) return; // a newer import started meanwhile: only that one counts
   if (!r.ok) {
-    if (confirmPick?.value.startsWith('f:')) closeConfirm(); // its entry is gone with the old file
-    fillPick();
     const msgs = {
-      size: () => t('errSetupSize', [file.name]), json: () => t('errSetupJson', [file.name]), format: () => t('errSetupFile'),
+      size: () => t('errSetupSize', [file.name]), json: () => t('errSetupJson', [file.name]), format: () => t('errSetupFile'), read: () => t('errSetupRead', [file.name]),
       top: () => t('errSetupTop', [r.field]), empty: () => t('errSetupEmpty'), name: () => t('errSetupName'), duplicate: () => t('errSetupDuplicate', [r.name]),
       invalid: () => (r.line ? t('errSetupEntryLine', [r.name || file.name, r.field, String(r.line)]) : t('errSetupEntry', [r.name || file.name, r.field || '?'])),
     };
     setupSay((msgs[r.reason] || msgs.format)(), true);
     return;
   }
-  fileSetups = r.setups;
+  fileSetups = r.setups.map((x) => ({ ...x, file: file.name }));
   fillPick();
-  if (!$('setupConfirm').hidden && confirmPick?.value.startsWith('m:')) {
-    // A link's confirmation opened while the file was read: it stays on its own setup; the
-    // file's entries are there to pick afterwards.
+  const linkOpen = !$('setupConfirm').hidden && !!confirmPick?.value.startsWith('m:');
+  if (linkOpen) {
+    // A link's confirmation is open: it stays on its own template; the file's entries are
+    // there to pick afterwards.
     $('setupPick').value = confirmPick.value;
   } else {
     closeConfirm();
@@ -551,8 +560,9 @@ $('importFile').onchange = async () => {
     $('setupPick').value = fileSetups.length === 1 ? 'f:0' : '';
   }
   syncPick();
-  setupSay(fileSetups.length === 1 ? t('setupFileLoadedOne', [file.name]) : t('setupFileLoadedMany', [file.name, String(fileSetups.length)]));
-  $('setupPick').focus();
+  setupSay(linkOpen ? t('setupFileLoadedPick', [file.name])
+    : fileSetups.length === 1 ? t('setupFileLoadedOne', [file.name]) : t('setupFileLoadedMany', [file.name, String(fileSetups.length)]));
+  if (!linkOpen) $('setupPick').focus();
 };
 $('exportBtn').onclick = async () => {
   const r = await send({ type: 'exportSettings', save: true }).catch(() => ({ ok: false, error: 'disconnected' }));

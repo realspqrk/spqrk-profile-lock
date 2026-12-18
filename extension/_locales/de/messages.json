@@ -675,5 +675,23 @@
   },
   "setupPickChanged": {
     "message": "Die Auswahl hat sich geändert; nichts übernommen. Bitte die Vorlage prüfen und erneut „Übernehmen …“ wählen."
+  },
+  "errSetupRead": {
+    "message": "$FILE$ konnte nicht gelesen werden (Datei weg oder Laufwerk nicht erreichbar?). Nichts wurde geladen.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "praxis.json"
+      }
+    }
+  },
+  "setupFileLoadedPick": {
+    "message": "$FILE$ geladen. Um es statt der Vorlage oben zu verwenden: erst „Abbrechen“, dann den Eintrag unter „Vorlage wählen“ auswählen und „Übernehmen …“.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "praxis.json"
+      }
+    }
   }
 }

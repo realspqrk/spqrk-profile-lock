@@ -675,5 +675,23 @@
   },
   "setupPickChanged": {
     "message": "The selection changed; nothing was applied. Check the setup and choose \"Apply …\" again."
+  },
+  "errSetupRead": {
+    "message": "$FILE$ could not be read (file gone or drive unavailable?). Nothing was loaded.",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "office.json"
+      }
+    }
+  },
+  "setupFileLoadedPick": {
+    "message": "$FILE$ loaded. To use it instead of the setup above: first \"Cancel\", then pick its entry under \"Choose a setup\" and \"Apply …\".",
+    "placeholders": {
+      "FILE": {
+        "content": "$1",
+        "example": "office.json"
+      }
+    }
   }
 }

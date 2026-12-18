@@ -406,6 +406,19 @@ async function setupFlow() {
     const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(JSON.stringify(SETUP_FILE))}],'again.json',{type:'application/json'}));const f=document.getElementById('importFile');f.files=dt.files;f.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,600));
     return {before,after:!document.getElementById('setupConfirm').hidden}})()`);
   check('import: finishing a file read closes a confirmation for another entry', swap.before && !swap.after, JSON.stringify(swap));
+  // Overlapping imports: a slow first file finishing after a second one never replaces it, and
+  // a file that cannot be read says so and leaves nothing selectable.
+  const overlap = await b.eval(opt, `(async()=>{const w=(ms)=>new Promise(r=>setTimeout(r,ms));const orig=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=function(){ if(this.name==='slow.json') return w(900).then(()=>orig.call(this)); if(this.name==='gone.json') return Promise.reject(new DOMException('gone','NotFoundError')); return orig.call(this); };
+    const imp=(name,obj)=>{const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(obj)],name,{type:'application/json'}));const f=document.getElementById('importFile');f.files=dt.files;f.dispatchEvent(new Event('change'));};
+    const base=${JSON.stringify(SETUP_FILE)};
+    imp('slow.json',{...base,profiles:[base.profiles[0]]});await w(100);imp('fast.json',{...base,profiles:[base.profiles[1]]});await w(1500);
+    const opts=[...document.getElementById('setupPick').options].map(o=>o.text).join('|');const sel=document.getElementById('setupPick').value;
+    imp('gone.json',base);await w(400);
+    const gone={msg:document.getElementById('setupMsg').textContent,opts:[...document.getElementById('setupPick').options].length,apply:document.getElementById('setupApply').disabled};
+    File.prototype.arrayBuffer=orig;imp('again.json',base);await w(600);return {opts,sel,gone}})()`);
+  check('import: an older, slower file never replaces a newer one', /fast\.json/.test(overlap.opts) && !/slow\.json/.test(overlap.opts) && /Katharina/.test(overlap.opts) && overlap.sel === 'f:0', JSON.stringify(overlap));
+  check('import: an unreadable file is reported, nothing stays selectable', /nicht gelesen werden/.test(overlap.gone.msg) && overlap.gone.opts === 1 + 0 && overlap.gone.apply, JSON.stringify(overlap.gone));
   // Back to a clean form: undo the draft, then save the same label elsewhere.
   await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));await chrome.runtime.sendMessage({type:'saveSettings',patch:{label:'Katharina'}})})()`);
   const staged = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await new Promise(r=>setTimeout(r,300));const t=()=>document.getElementById('setupConfirmText').textContent;const before=t();document.getElementById('removeAdminPin').click();const during=t();document.getElementById('removeAdminPin').click();const after=t();document.getElementById('setupCancel').click();return {before,during,after}})()`);
