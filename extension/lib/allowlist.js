@@ -15,6 +15,8 @@ const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 /** Normalizes one line. Returns the stored form, '' for a blank line, or null if invalid. */
 export function normalizeEntry(line) {
+  // The URL parser drops tabs silently: refuse control characters instead, as the setup script does.
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(String(line))) return null;
   const s = String(line).trim();
   if (!s) return '';
   if (/^https?:\/\//i.test(s)) {

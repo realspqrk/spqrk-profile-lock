@@ -170,8 +170,9 @@ function recomputeDirty() {
   const now = readFields();
   dirty = Object.keys(FIELDS).some((id) => now[id] !== base[id]) || Object.values(staged).some(Boolean) || !!($('profilePin').value || $('adminPin').value);
   setState(dirty ? 'dirty' : 'clean');
+  if (!$('setupConfirm').hidden) confirmText(); // typing and staged PIN removals alike
 }
-$('settings').addEventListener('input', () => { recomputeDirty(); say(''); if (!$('setupConfirm').hidden) confirmText(); });
+$('settings').addEventListener('input', () => { recomputeDirty(); say(''); });
 window.addEventListener('focus', refresh);
 
 // Removing a PIN is staged until Save, like every other change on this page.
@@ -217,6 +218,7 @@ $('save').onclick = async () => {
   if (r.ok) {
     say('');
     $('profilePin').value = ''; $('adminPin').value = '';
+    if (pendingSetup !== null) savedWhileWaiting = true;
     await render(r.status);
     setState('ok');
     return;
@@ -305,6 +307,7 @@ async function loadSetups(state) {
 // The script's link: a profile without any PIN takes the setup at once (it is open to
 // everyone anyway); one with a PIN shows the confirmation after the PIN gate.
 let pendingShown = false;
+let savedWhileWaiting = false; // an ordinary save while the link waits: the template then asks first
 async function handlePending(state) {
   const name = pendingSetup;
   // The script opened this page for the setup: its outcome is in the card, so bring it into view.
@@ -327,7 +330,7 @@ async function handlePending(state) {
   $('setupPick').value = 'm:' + name;
   syncPick();
   // Edits made while waiting are not thrown away without asking: the confirmation names them.
-  if (!state.settings.guard && !dirty) { await applyPicked(); return; }
+  if (!state.settings.guard && !dirty && !savedWhileWaiting) { await applyPicked(); return; }
   openConfirm();
   $('setupCard').scrollIntoView({ block: 'center' });
 }

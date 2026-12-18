@@ -69,12 +69,24 @@ try {
   Check 'open refuses a file changed after install (PIN)' ((Err -Open -DryRun -AssumeNotElevated -SetupFile (Write-Setup ($good -replace '"2468"', '"8642"'))) -match "'Katharina': profilePin")
   Check 'open refuses a name that differs in case only' ((Err -Open -DryRun -AssumeNotElevated -SetupFile (Write-Setup ($good -replace '"name": "Praxis"', '"name": "praxis"'))) -match "'praxis': not stored")
   Check 'test hook only with -DryRun' ((Err -Open -SetupFile $f -AssumeNotElevated) -match 'only with -DryRun')
+  $swap = $good -replace '"name": "Praxis", "label"', '"name": "Praxis", "braveProfile": "Profile 4", "label"' -replace '"braveProfile": "Profile 4", "label": "Empfang"', '"braveProfile": "Praxis", "label": "Empfang"'
+  $e = Err -Open -DryRun -AssumeNotElevated -SetupFile (Write-Setup $swap)
+  Check 'open refuses swapped Brave folders' ($e -match "'Praxis': -Install checked Brave folder 'Profile 3', now 'Profile 4'") $e
+  $out = & $script -Open -SetupFile $f -DryRun -AssumeNotElevated -RegistryRoot $root -StateRoot $state -UserDataDir "$ud\" -BraveExe 'C:\brave-test.exe' 6>$null | Out-String
+  Check 'open: a trailing backslash on the data folder is dropped' ($out -match [regex]::Escape("--user-data-dir=""$ud"" --profile-directory")) $out
+  Check 'open: retry line names the exact setup names' ($out -match "-Only <setup name>.*'Katharina', 'Praxis', 'Empfang'")
 
   # A second install with new PINs replaces the setups.
   Run -Install -SetupFile (Write-Setup ($good -replace '"2468"', '"1357"')) | Out-Null
   [IO.File]::WriteAllText($pj, (Policy))
   $r = & node $check $pj 'Katharina=1357,908172' | ConvertFrom-Json
   Check 're-install replaces the setups' $r.Katharina.profilePinOk
+
+  # A URL prefix that only looks the same (precomposed vs. combining umlaut) is a different rule.
+  $pre = $good.Replace('"https://portal.example.at/befunde/"', '"https://portal.example.at/' + [char]0xfc + 'ber/"')
+  Run -Install -SetupFile (Write-Setup $pre) | Out-Null
+  $e = Err -Open -DryRun -AssumeNotElevated -SetupFile (Write-Setup ($good.Replace('"https://portal.example.at/befunde/"', '"https://portal.example.at/u' + [char]0x308 + 'ber/"')))
+  Check 'open compares lists exactly (no Unicode folding)' ($e -match "'Katharina': allowList") $e
 
   # An exported record (from the settings page) is taken as it is.
   $rec = '{"salt":"000102030405060708090a0b0c0d0e0f","iter":210000,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7"}'
@@ -106,6 +118,9 @@ try {
     'record hash with a trailing newline'    = @($head + $p1 + ',"profilePin":{"salt":"000102030405060708090a0b0c0d0e0f","iter":210000,"hash":"942eed8586f04aa8cc4b14537eb02bb601b671749b6f95c07a2d2261f83e75a7\n"}}]}', 'exported PIN record')
     'numeric last label'                     = @($head + $p1 + ',"allowList":["lab.123"]}]}', "'allowList' entry 1")
     'line break inside an entry'             = @($head + $p1 + ',"allowList":["https://lab.at/path\nbad"]}]}', "'allowList' entry 1")
+    'format in other case'                   = @($head.Replace('"spqrk-profile-lock-setup"', '"SPQRK-profile-lock-setup"') + $p1 + '}]}', 'Not a Profile Lock setup file')
+    'format as a list'                       = @($head.Replace('"spqrk-profile-lock-setup"', '["spqrk-profile-lock-setup"]') + $p1 + '}]}', 'Not a Profile Lock setup file')
+    'name in defaults'                       = @($head.Replace('"profiles":[', '"defaults":{"name":"x"},"profiles":[') + $p1 + '}]}', "unknown field 'name' in defaults")
     'odd idle time'                          = @($head + $p1 + ',"idleMin":7}]}', "'idleMin'")
     'allow list as text'                     = @($head + $p1 + ',"allowList":"labor.example.at"}]}', "'allowList' must be a list")
     'fragment rule'                          = @($head + $p1 + ',"allowList":["ok.at","https://x.at/#/a"]}]}', "'allowList' entry 2")
@@ -127,7 +142,9 @@ try {
   # Same allow-list rules as the extension: each entry through both.
   $entries = 'labor.example.at', '*.Labor.Example.at', 'https://portal.example.at/befunde/', 'https://x.at/export?', '127.0.0.1', 'localhost', 'm' + [char]0xfc + 'ller.at',
     'https://[::1]:8080/x', 'https://127.0.0.1/a', 'lab.example.at/path', 'https://x.at/#/a', 'https://x.at:99999/', '127.1', '999.999.999.999', 'ftp://x.at/', 'nodot', 'a b.at',
-    'lab.at:8080', 'https://u:p@x.at/', 'lab.123', '0x7f.1', 'https://lab.123/reports/', "https://lab.at/path`nbad", "lab.at`tx", 'lab%2eat', 'a_b.at', 'lab.at.'
+    'lab.at:8080', 'https://u:p@x.at/', 'lab.123', '0x7f.1', 'https://lab.123/reports/', "https://lab.at/path`nbad", "lab.at`tx", 'lab%2eat', 'a_b.at', 'lab.at.',
+    ('lab.' + [char]0xff11 + [char]0xff12 + [char]0xff13), ([char]0xff11 + '27.0.0.1'), ('lab' + [char]0x3002 + '123'), 'lab.xn--a', 'https://[fe80::1%12]/', 'https://[fe80::1%25eth0]/b/',
+    "https://lab.at/a`tb", 'https://a_b.lab.at/x', 'xn--mller-kva.at', ('https://' + [char]0xff4c + 'ab.at/')
   $mismatch = @()
   foreach ($e in $entries) {
     $ps = -not (Err -Install -DryRun -SetupFile (Write-Setup ($head + $p1 + ',"allowList":[' + (ConvertTo-Json $e) + ']}]}')))
@@ -142,9 +159,13 @@ try {
   if (-not (Test-Path $root)) { New-Item $root -Force | Out-Null } # -Force on an existing key would empty it
   New-ItemProperty $root -Name BrowserAddPersonEnabled -PropertyType DWord -Value 0 -Force | Out-Null
   $e = Err -Install -DryRun -SetupFile (Write-Setup ($head.Replace('"profiles":[', '"browser":{"blockDangerousDownloads":true,"allowNewProfiles":false},"profiles":[') + '{"name":"New","braveProfile":"Neu"}]}'))
-  Check 'blocked new profiles: names the lockdown command' ($e -match [regex]::Escape("brave-lockdown.ps1 -Apply -ExtensionId $id -AllowNewProfiles -BlockDangerousDownloads")) $e
+  Check 'blocked new profiles: only the narrow -NewProfiles commands' ($e -match [regex]::Escape('brave-lockdown.ps1 -NewProfiles Allow') -and $e -match [regex]::Escape('brave-lockdown.ps1 -NewProfiles Block') -and $e -notmatch '-Apply') $e
+  $e = Err -Install -DryRun -SetupFile (Write-Setup ($head.Replace('"Praxis",', '') + $p1 + '},{"name":"B","braveProfile":"Profile 2"}]}'))
+  Check 'blocked new profiles: no unblock hint for a mapping error' ($e -match 'several setups' -and $e -notmatch 'NewProfiles') $e
   Remove-ItemProperty $root -Name BrowserAddPersonEnabled
 
+  $e = try { & $script -Install -DryRun -Scope User -SetupFile (Write-Setup ($head + $p1 + '}]}')) -RegistryRoot $root -StateRoot $state -UserDataDir 'C:\Users\SomeoneElse\AppData\Local\BraveSoftware\Brave-Browser\User Data' 6>$null | Out-Null; '' } catch { $_.Exception.Message }
+  Check "user scope refuses another account's Brave folder" ($e -match 'Use -Scope Machine') $e
   Check 'user scope refuses a browser section' ((Err -Install -SetupFile (Write-Setup ($head.Replace('"profiles":[', '"browser":{"keepBraveExtras":true},"profiles":[') + $p1 + '}]}')) -Scope User) -match 'Scope User cannot apply')
   Set-Profiles '{"Default":{"name":"Gerhard"},"Profile 2":{"name":"Praxis"},"Profile 3":{"name":"Praxis"}}'
   Check 'refuses an ambiguous display name' ((Err -Install -DryRun -SetupFile (Write-Setup ('{"format":"spqrk-profile-lock-setup","extensionId":"' + $id + '","unmanagedProfiles":["Gerhard","Profile 3"],"profiles":[{"name":"A","braveProfile":"Praxis"}]}'))) -match 'used by several folders')

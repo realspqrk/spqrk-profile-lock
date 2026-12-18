@@ -538,7 +538,7 @@
     }
   },
   "errSetupMissing": {
-    "message": "Die Vorlage „$NAME$“ ist nicht angekommen. Brave ganz schließen (auch im Infobereich), wieder öffnen und das Öffnen der Profile wiederholen.",
+    "message": "Die Vorlage „$NAME$“ ist nicht angekommen. In brave://policy „Richtlinien neu laden“, dann im Einrichtungs-Skript das Öffnen dieses Profils mit -Only wiederholen.",
     "placeholders": {
       "NAME": {
         "content": "$1",

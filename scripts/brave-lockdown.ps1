@@ -35,6 +35,10 @@
 .EXAMPLE
   .\brave-lockdown.ps1 -Apply -ExtensionId abcdefghijklmnopabcdefghijklmnop -BlockDangerousDownloads
 .EXAMPLE
+  .\brave-lockdown.ps1 -NewProfiles Allow   (only BrowserAddPersonEnabled: to add a Brave profile)
+.EXAMPLE
+  .\brave-lockdown.ps1 -NewProfiles Block   (only BrowserAddPersonEnabled: block new profiles again)
+.EXAMPLE
   .\brave-lockdown.ps1 -Undo
 .EXAMPLE
   .\brave-lockdown.ps1 -Status
@@ -43,6 +47,8 @@
 param(
   [Parameter(ParameterSetName = 'Apply', Mandatory)] [switch]$Apply,
   [Parameter(ParameterSetName = 'Undo', Mandatory)] [switch]$Undo,
+  # Touches BrowserAddPersonEnabled only, every other policy stays as it is.
+  [Parameter(ParameterSetName = 'NewProfiles', Mandatory)] [ValidateSet('Allow', 'Block')] [string]$NewProfiles,
   [Parameter(ParameterSetName = 'Status')] [switch]$Status,
   [Parameter(ParameterSetName = 'Apply')]
   [ValidatePattern('^[a-p]{32}$')] [string]$ExtensionId,
@@ -217,6 +223,14 @@ if ($Apply) {
     Write-Warning 'No -ExtensionId: policies set, but Profile Lock is not force-installed (users can remove it).'
   }
 }
+
+if ($NewProfiles -eq 'Allow') {
+  if (-not (Get-Record 'BrowserAddPersonEnabled') -and (Get-Value $RegistryRoot 'BrowserAddPersonEnabled') -eq 0) {
+    throw 'BrowserAddPersonEnabled = 0 was not set by this script: left as it is. Ask whoever manages that policy to allow new profiles.'
+  }
+  Restore-Policy 'BrowserAddPersonEnabled'
+}
+if ($NewProfiles -eq 'Block') { Set-Policy 'BrowserAddPersonEnabled' }
 
 if ($Undo) {
   foreach ($n in $Policies.Keys) { Restore-Policy $n }

@@ -538,7 +538,7 @@
     }
   },
   "errSetupMissing": {
-    "message": "The setup “$NAME$” has not arrived. Close Brave completely (also in the notification area), open it again and repeat opening the profiles.",
+    "message": "The setup “$NAME$” has not arrived. In brave://policy use “Reload policies”, then repeat opening this profile with the setup script’s -Only.",
     "placeholders": {
       "NAME": {
         "content": "$1",

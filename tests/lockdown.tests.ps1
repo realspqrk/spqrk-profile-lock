@@ -45,6 +45,13 @@ try {
   $count = @((Get-ItemProperty "$root\ExtensionInstallForcelist").PSObject.Properties | Where-Object { $_.Name -match '^\d+$' }).Count
   Check 'apply is idempotent (no duplicate entry)' ($count -eq 2)
 
+  # -NewProfiles touches that one policy only.
+  $snap = { (Get-Item $root).GetValueNames() | Sort-Object | ForEach-Object { "$_=$((Get-Item $root).GetValue($_))" } | Out-String }
+  $before = & $snap
+  Run -NewProfiles Allow
+  Check '-NewProfiles Allow lifts only BrowserAddPersonEnabled' ($null -eq (Val 'BrowserAddPersonEnabled') -and (Val 'DownloadRestrictions') -eq 3 -and (Val 'IncognitoModeAvailability') -eq 1 -and (Val 'BraveAIChatEnabled') -eq 0)
+  Run -NewProfiles Block
+  Check '-NewProfiles Block sets it again, nothing else changed' ((Val 'BrowserAddPersonEnabled') -eq 0 -and ((& $snap) -eq $before))
   Run -Apply -ExtensionId $id -AllowNewProfiles
   Check 'reapply with -AllowNewProfiles gives BrowserAddPersonEnabled back' ($null -eq (Val 'BrowserAddPersonEnabled'))
   Run -Apply -ExtensionId $id -AllowNewProfiles -KeepBraveExtras
@@ -92,6 +99,15 @@ try {
   try { & $script -Apply -ExtensionId 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -AllowNewProfiles -RegistryRoot $root -StateRoot $state 3>$null 6>$null | Out-Null } catch { $refused = $true }
   Check 'apply with a different ID is refused until undo' ($refused)
   Check 'the refused apply changed nothing' ($before -eq (Get-ItemProperty $root | Out-String) + (Get-ItemProperty $state | Out-String))
+  # A 0 that another admin set: -NewProfiles Allow refuses instead of pretending.
+  $saved = Val 'BrowserAddPersonEnabled'
+  New-ItemProperty $root -Name 'BrowserAddPersonEnabled' -Value 0 -PropertyType DWord -Force | Out-Null
+  $foreign = $false
+  if (-not (Get-ItemProperty $state -ErrorAction SilentlyContinue).BrowserAddPersonEnabled) {
+    try { & $script -NewProfiles Allow -RegistryRoot $root -StateRoot $state 3>$null 6>$null | Out-Null } catch { $foreign = $_.Exception.Message -match 'not set by this script' }
+    Check '-NewProfiles Allow refuses a value it did not set' ($foreign -and (Val 'BrowserAddPersonEnabled') -eq 0)
+  }
+  if ($null -eq $saved) { Remove-ItemProperty $root -Name 'BrowserAddPersonEnabled' } else { New-ItemProperty $root -Name 'BrowserAddPersonEnabled' -Value $saved -PropertyType DWord -Force | Out-Null }
   Run -Undo
   Check 'undo after the refusal removes our entry' (-not (Test-Path "$root\ExtensionInstallForcelist"))
 

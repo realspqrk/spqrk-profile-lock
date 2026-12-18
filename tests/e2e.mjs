@@ -356,6 +356,8 @@ async function setupFlow() {
   check('setup: result shown in the card, not in the footer', /„Katharina \(aus praxis\.json\)“ übernommen/.test(r.msg) && !r.footer, JSON.stringify(r));
   check('setup: history names entry and file', /Zuletzt eingerichtet aus „Katharina“ in der Datei praxis\.json/.test(r.applied), r.applied);
   check('setup: the page that applied it keeps access', s.settings.open);
+  const staged = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();const t=()=>document.getElementById('setupConfirmText').textContent;const before=t();document.getElementById('removeAdminPin').click();const during=t();document.getElementById('removeAdminPin').click();const after=t();document.getElementById('setupCancel').click();return {before,during,after}})()`);
+  check('confirmation: a staged PIN removal adds the unsaved-changes note, undo removes it', !/Ungespeichert|nicht gespeichert/i.test(staged.before) && staged.during !== staged.before && staged.after === staged.before, JSON.stringify(staged));
   const ex = await msg(opt, { type: 'exportSettings' });
   const rec = (x) => x && Object.keys(x).sort().join() === 'hash,iter,salt' && typeof x.salt === 'string' && /^[0-9a-f]{32}$/.test(x.salt) && /^[0-9a-f]{64}$/.test(x.hash);
   check('export: PINs only as records', ex.ok && rec(ex.profile.profilePin) && rec(ex.profile.adminPin), JSON.stringify(ex.profile));
@@ -408,8 +410,11 @@ async function setupFlow() {
   try { execFileSync('net', ['session'], { stdio: 'ignore' }); elevated = true; } catch {}
   if (!elevated) { console.log('SKIP  setup script policy path (?setup= with managed storage): run the suite elevated'); return; }
   const polKey = `HKCU\\Software\\Policies\\BraveSoftware\\Brave\\3rdparty\\extensions\\${id}\\policy`;
-  let exists = true; // reg query: 0 = found, 1 = not there; anything else is unknown, so hands off
-  try { execFileSync('reg', ['query', polKey, '/v', 'profiles'], { stdio: 'ignore' }); } catch (e) { exists = e.status === 1 ? false : null; }
+  // Through the registry API: 10 = no such value, 11 = value present; anything else is unknown, so hands off.
+  let exists = null;
+  try {
+    execFileSync('powershell', ['-NoProfile', '-Command', `try { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('${polKey.replace(/^HKCU\\/, '')}'); if ($null -eq $k -or $null -eq $k.GetValue('profiles')) { exit 10 } else { exit 11 } } catch { exit 12 }`], { stdio: 'ignore' });
+  } catch (e) { exists = e.status === 10 ? false : e.status === 11 ? true : null; }
   if (exists !== false) { console.log(`SKIP  setup script policy path: ${polKey} ${exists ? 'already holds setups' : 'could not be read'}; not touching it`); return; }
   const UDD3 = join(SCRATCH, 'udd-managed');
   const fakeUd = join(SCRATCH, 'ud-fake');

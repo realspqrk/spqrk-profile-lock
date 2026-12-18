@@ -22,6 +22,9 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 2. Verify the reset: `.\brave-lockdown.ps1 -Status` lists no forcelist entry marked `(ours)` or with the Profile Lock ID, and `brave://extensions` in the profile no longer shows Profile Lock. If the entry is still there (it was not added by this script), remove it by hand in `HKLM:\SOFTWARE\Policies\BraveSoftware\Brave\ExtensionInstallForcelist` after checking it is the Profile Lock ID.
 3. To reinstall: close Brave, `-Apply` again, start, configure (step 5).
 
+## Add a Brave profile later
+New profiles are blocked (unless applied with `-AllowNewProfiles`). Elevated: `.\brave-lockdown.ps1 -NewProfiles Allow`, restart Brave, create the profile, `.\brave-lockdown.ps1 -NewProfiles Block`, restart Brave. Only that one policy changes; it refuses a block another tool set. Then set the new profile up (step 5).
+
 ## Status
 `.\brave-lockdown.ps1 -Status` (no admin needed).
 
