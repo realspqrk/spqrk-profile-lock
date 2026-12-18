@@ -659,9 +659,15 @@
     }
   },
   "setupChangedMeanwhile": {
-    "message": "The settings were changed while the setup was on its way (here or in another tab); the current ones are shown above."
+    "message": "The settings were changed in the meantime (here or in another tab)."
   },
   "setupLate": {
-    "message": "The setup arrived only after the waiting time (e.g. after sleep); the current settings are shown above."
+    "message": "The setup arrived only after the waiting time (e.g. after sleep)."
+  },
+  "setupFormCurrent": {
+    "message": "The form above shows the settings as saved now."
+  },
+  "setupFormNotSaved": {
+    "message": "The form above still shows your unsaved changes, not what is saved."
   }
 }

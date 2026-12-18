@@ -330,7 +330,7 @@ async function setupFlow() {
   const narrow = await b.attach(opt); // narrow first, then scroll: the card moves when the layout wraps
   await b.send('Emulation.setDeviceMetricsOverride', { width: 480, height: 800, deviceScaleFactor: 1, mobile: false }, narrow);
   await sleep(300);
-  await b.eval(opt, `(()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();document.getElementById('setupCard').scrollIntoView({ block: 'center' })})()`);
+  await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await new Promise(r=>setTimeout(r,300));document.getElementById('setupCard').scrollIntoView({ block: 'center' })})()`);
   await shot(opt, 'settings-setup-confirm-narrow', { width: 480, height: 800 });
   await shot(opt, 'settings-setup-confirm-narrow', { width: 480, height: 800, dark: true });
   await b.send('Emulation.clearDeviceMetricsOverride', {}, narrow);
@@ -372,14 +372,24 @@ async function setupFlow() {
   check('import: a UTF-32 file loads', /2 Vorlagen/.test(u32), u32);
   // "Ersetzen" replaces only the settings it showed: a save elsewhere meanwhile (here: a
   // message, as from another tab) makes the page show the current settings and ask again.
-  const ask = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();
+  const ask = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await new Promise(r=>setTimeout(r,300));
     await chrome.runtime.sendMessage({type:'saveSettings',patch:{label:'Anderswo'}});
     document.getElementById('setupDo').click();await new Promise(r=>setTimeout(r,1500));
     const out={open:!document.getElementById('setupConfirm').hidden,text:document.getElementById('setupConfirmText').textContent,label:document.getElementById('label').value};
     document.getElementById('setupCancel').click();out.afterCancel=document.getElementById('setupConfirm').hidden;return out})()`);
-  check('confirmation: settings changed elsewhere → current values shown, asked again', ask.open && /inzwischen|unterwegs|geändert/.test(ask.text) && ask.label === 'Anderswo' && ask.afterCancel && (await status(opt)).label === 'Anderswo', JSON.stringify(ask));
+  check('confirmation: settings changed elsewhere → current values shown, asked again', ask.open && /inzwischen geändert/.test(ask.text) && /aktuell gespeicherte/.test(ask.text) && ask.label === 'Anderswo' && ask.afterCancel && (await status(opt)).label === 'Anderswo', JSON.stringify(ask));
   await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
-  const staged = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();const t=()=>document.getElementById('setupConfirmText').textContent;const before=t();document.getElementById('removeAdminPin').click();const during=t();document.getElementById('removeAdminPin').click();const after=t();document.getElementById('setupCancel').click();return {before,during,after}})()`);
+  // Unsaved input is never replaced by a refresh: with a draft here and a save elsewhere, the
+  // form keeps the draft, the confirmation says so, and Abbrechen leaves it as it was.
+  const keep = await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Entwurf';l.dispatchEvent(new Event('input',{bubbles:true}));
+    await chrome.runtime.sendMessage({type:'saveSettings',patch:{label:'Anderswo2'}});
+    const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await new Promise(r=>setTimeout(r,400));
+    const out={text:document.getElementById('setupConfirmText').textContent,label:l.value};
+    document.getElementById('setupCancel').click();out.after=l.value;return out})()`);
+  check('confirmation: an unsaved draft stays, and the confirmation says it is not the saved state', keep.label === 'Entwurf' && keep.after === 'Entwurf' && /ungespeicherten/.test(keep.text), JSON.stringify(keep));
+  // Back to a clean form: undo the draft, then save the same label elsewhere.
+  await b.eval(opt, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));await chrome.runtime.sendMessage({type:'saveSettings',patch:{label:'Katharina'}})})()`);
+  const staged = await b.eval(opt, `(async()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();await new Promise(r=>setTimeout(r,300));const t=()=>document.getElementById('setupConfirmText').textContent;const before=t();document.getElementById('removeAdminPin').click();const during=t();document.getElementById('removeAdminPin').click();const after=t();document.getElementById('setupCancel').click();return {before,during,after}})()`);
   check('confirmation: a staged PIN removal adds the unsaved-changes note, undo removes it', !/Ungespeichert|nicht gespeichert/i.test(staged.before) && staged.during !== staged.before && staged.after === staged.before, JSON.stringify(staged));
   const ex = await msg(opt, { type: 'exportSettings' });
   const rec = (x) => x && Object.keys(x).sort().join() === 'hash,iter,salt' && typeof x.salt === 'string' && /^[0-9a-f]{32}$/.test(x.salt) && /^[0-9a-f]{64}$/.test(x.hash);

@@ -659,9 +659,15 @@
     }
   },
   "setupChangedMeanwhile": {
-    "message": "Die Einstellungen wurden geändert, während die Vorlage unterwegs war (hier oder in einem anderen Tab); oben stehen die aktuellen."
+    "message": "Die Einstellungen wurden inzwischen geändert (hier oder in einem anderen Tab)."
   },
   "setupLate": {
-    "message": "Die Vorlage kam erst nach Ablauf der Wartezeit an (z. B. nach dem Ruhezustand); oben stehen die aktuellen Einstellungen."
+    "message": "Die Vorlage kam erst nach Ablauf der Wartezeit an (z. B. nach dem Ruhezustand)."
+  },
+  "setupFormCurrent": {
+    "message": "Oben steht der aktuell gespeicherte Stand."
+  },
+  "setupFormNotSaved": {
+    "message": "Oben stehen noch Ihre ungespeicherten Änderungen, nicht der gespeicherte Stand."
   }
 }

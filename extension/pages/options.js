@@ -79,6 +79,7 @@ let draft = null; // survives an expired or revoked grant; PIN fields never do
 let shownOpen = null;
 let shownGuard = null;
 let shownChange = ''; // the settings' change id the form shows (see askFresh)
+let gateSeen = false; // this page showed the PIN gate since the settings were last open
 let expiry = 0;
 async function refresh() {
   const s = await send({ type: 'status' }).catch(() => null);
@@ -100,7 +101,15 @@ async function render(s) {
   $('settings').hidden = !open;
   clearTimeout(expiry);
   disarmReset();
+  // A PIN gate (expired access, a PIN changed elsewhere) does not cancel a link's confirmation:
+  // the link asks again after sign-in. Only Abbrechen cancels it.
+  if (!open && confirmLink) restorePending(confirmLink, confirmRev);
   closeConfirm();
+  if (!open) gateSeen = true;
+  else if (gateSeen) {
+    gateSeen = false;
+    if (pendingSetup !== null) sessionStorage.removeItem('pendingUntil'); // a fresh wait after sign-in
+  }
   if (!open) {
     for (const id of ['profilePin', 'adminPin']) $(id).value = '';
     const admin = state.settings.guard === 'admin';
@@ -368,13 +377,20 @@ async function askFresh(link, rev, late = false) {
   const st = await send({ type: 'status' }).catch(() => null);
   if (!st) return;
   if (!st.settings.open) { if (link) restorePending(link, rev); await render(st); return; }
-  if (dirty) draft = { changes: readDraft(), pinCleared: !!($('profilePin').value || $('adminPin').value) };
-  await render(st);
+  // Only an untouched form is refreshed: unsaved input here (fields, typed PINs, staged
+  // removals) stays exactly as it is, so Abbrechen keeps it and Save keeps its own checks.
+  const behind = st.changeId !== shownChange;
+  if (behind && !dirty) await render(st);
   if (link) $('setupPick').value = 'm:' + link;
   syncPick();
   if (!$('setupPick').value) return;
   confirmLink = link;
-  confirmReason = late ? t('setupLate') : st.changeId !== rev ? t('setupChangedMeanwhile') : '';
+  confirmRev = st.changeId; // "Ersetzen" replaces these saved settings, or asks again
+  const why = [];
+  if (late) why.push(t('setupLate'));
+  if (st.changeId !== rev) why.push(t('setupChangedMeanwhile'));
+  if (why.length) why.push(behind && dirty ? t('setupFormNotSaved') : t('setupFormCurrent'));
+  confirmReason = why.join(' ');
   openConfirm();
   $('setupCard').scrollIntoView({ block: 'center' });
 }
@@ -383,6 +399,7 @@ async function askFresh(link, rev, late = false) {
 // a link did not apply by itself stands in the confirmation, next to its buttons.
 let confirmReason = '';
 let confirmLink = null; // the link whose setup the open confirmation is for
+let confirmRev = ''; // the saved settings' change id the open confirmation is about
 function confirmText() {
   const label = $('setupPick').selectedOptions[0]?.text || '';
   $('setupConfirmText').textContent = (confirmReason ? confirmReason + ' ' : '') + t('setupConfirmText', [label]) + (dirty ? ' ' + t('setupConfirmDirty') : '');
@@ -392,18 +409,18 @@ function openConfirm() {
   $('setupConfirm').hidden = false;
   $('setupConfirmText').focus();
 }
-function closeConfirm() { $('setupConfirm').hidden = true; confirmReason = ''; confirmLink = null; }
+function closeConfirm() { $('setupConfirm').hidden = true; confirmReason = ''; confirmLink = null; confirmRev = ''; }
 $('setupPick').addEventListener('change', () => { closeConfirm(); syncPick(); setupSay(''); });
 // Choosing a setup by hand ends a link still waiting for its template: a late template must not
 // change what this confirmation applies.
 function dropPending() { if (pendingSetup !== null) donePending(); clearTimeout(waitTimer); }
-$('setupApply').onclick = () => { if (!$('setupPick').value) return; dropPending(); setupSay(''); openConfirm(); };
+$('setupApply').onclick = async () => { if (!$('setupPick').value) return; dropPending(); setupSay(''); await askFresh(null, shownChange); };
 $('setupCancel').onclick = () => { closeConfirm(); setupSay(''); $('setupApply').focus(); };
 // "Ersetzen" replaces exactly the settings shown: if they changed since, the page shows the new
 // ones and asks again.
 $('setupDo').onclick = async () => {
-  const link = confirmLink, shown = shownChange;
-  if ((await applyPicked(shown, link)) === 'stale') await askFresh(link, shown);
+  const link = confirmLink, rev = confirmRev;
+  if ((await applyPicked(rev, link)) === 'stale') await askFresh(link, rev);
 };
 // ifChange: the settings' change id this apply is meant for; 'stale' if they changed since.
 // link: the setup link behind it, kept through a PIN gate that appears meanwhile.
