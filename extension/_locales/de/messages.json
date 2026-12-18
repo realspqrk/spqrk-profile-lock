@@ -275,7 +275,7 @@
     "message": "Ungespeicherte Änderungen. Erst nach dem Speichern wirksam."
   },
   "clean": {
-    "message": "Änderungen werden erst nach dem Speichern wirksam."
+    "message": "Änderungen in den Feldern werden erst nach dem Speichern wirksam."
   },
   "settingsOpenUntil": {
     "message": "Freigegeben, solange diese Seite offen ist (längstens bis $T$ Uhr).",
@@ -649,5 +649,13 @@
   },
   "exportDirty": {
     "message": "Ungespeicherte Änderungen sind nicht enthalten."
+  },
+  "errSetupTop": {
+    "message": "Unbekanntes Feld „$FIELD$“ in der Datei (Tippfehler?). Nichts geladen.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
   }
 }

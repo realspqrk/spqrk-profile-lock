@@ -31,7 +31,7 @@ export function normalizeEntry(line) {
   // The browser lower-cases and converts names itself (IDN rules, e.g. Greek final sigma):
   // hand it the spelling as typed, never a JavaScript-lower-cased one.
   const raw = s.replace(/^\*\./, '').replace(/\/+$/, '');
-  if (/[:/?#@\\\s]/.test(raw)) return null; // ports, paths and the like only in URL entries
+  if (/[:/?#@\\\s%]/.test(raw)) return null; // ports, paths, escapes ("lab%2eat") and the like only in URL entries
   let host;
   try { host = new URL(`http://${raw}/`).hostname; } catch { return null; }
   // An IP address must be typed in its plain form: "127.1", "0x7f.1" or full-width digits

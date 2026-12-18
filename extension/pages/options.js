@@ -171,7 +171,7 @@ function recomputeDirty() {
   dirty = Object.keys(FIELDS).some((id) => now[id] !== base[id]) || Object.values(staged).some(Boolean) || !!($('profilePin').value || $('adminPin').value);
   setState(dirty ? 'dirty' : 'clean');
 }
-$('settings').addEventListener('input', () => { recomputeDirty(); say(''); });
+$('settings').addEventListener('input', () => { recomputeDirty(); say(''); if (!$('setupConfirm').hidden) confirmText(); });
 window.addEventListener('focus', refresh);
 
 // Removing a PIN is staged until Save, like every other change on this page.
@@ -211,6 +211,7 @@ $('save').onclick = async () => {
   if (patch.removeProfilePin || patch.newProfilePin != null || 'lockEnabled' in patch) patch.expect.profilePinRev = pinRev.profile;
   if (patch.removeAdminPin || patch.newAdminPin != null) patch.expect.adminPinRev = pinRev.admin;
   $('save').disabled = true;
+  setupSay(''); // a setup result no longer describes the fields after an ordinary save
   const r = await send({ type: 'saveSettings', patch }).catch(() => ({ ok: false, error: 'disconnected' })).finally(() => { $('save').disabled = false; });
   for (const id of ['profilePin', 'adminPin', 'allowList']) clearInvalid(id);
   if (r.ok) {
@@ -263,7 +264,7 @@ $('reset').onclick = async () => {
   if (!armed) { armed = true; $('reset').textContent = t('confirmReset'); armTimer = setTimeout(disarmReset, 5000); return; }
   disarmReset();
   const r = await send({ type: 'reset' }).catch(() => ({ ok: false, error: 'disconnected' }));
-  if (r.ok) { $('profilePin').value = ''; $('adminPin').value = ''; draft = null; await render(r.status); setState('ok'); } else say(errText(r.error));
+  if (r.ok) { $('profilePin').value = ''; $('adminPin').value = ''; draft = null; setupSay(''); await render(r.status); setState('ok'); } else say(errText(r.error));
 };
 
 // ---------- setup: templates from the administration, import, export ----------
@@ -303,8 +304,11 @@ async function loadSetups(state) {
 }
 // The script's link: a profile without any PIN takes the setup at once (it is open to
 // everyone anyway); one with a PIN shows the confirmation after the PIN gate.
+let pendingShown = false;
 async function handlePending(state) {
   const name = pendingSetup;
+  // The script opened this page for the setup: its outcome is in the card, so bring it into view.
+  if (!pendingShown) { pendingShown = true; $('setupCard').scrollIntoView({ block: 'center' }); }
   if (!adminNames.includes(name)) {
     // Brave may not have read the policy yet: wait a little before calling it missing.
     if (!waitUntil) waitUntil = Date.now() + 60000;
@@ -322,15 +326,20 @@ async function handlePending(state) {
   donePending();
   $('setupPick').value = 'm:' + name;
   syncPick();
-  if (!state.settings.guard) { await applyPicked(); return; }
+  // Edits made while waiting are not thrown away without asking: the confirmation names them.
+  if (!state.settings.guard && !dirty) { await applyPicked(); return; }
   openConfirm();
   $('setupCard').scrollIntoView({ block: 'center' });
 }
 chrome.storage.onChanged.addListener((_c, area) => { if (area === 'managed' && lastState?.settings.open) loadSetups(lastState); });
 
-function openConfirm() {
+// The warning about unsaved edits follows the form while the confirmation is open.
+function confirmText() {
   const label = $('setupPick').selectedOptions[0]?.text || '';
   $('setupConfirmText').textContent = t('setupConfirmText', [label]) + (dirty ? ' ' + t('setupConfirmDirty') : '');
+}
+function openConfirm() {
+  confirmText();
   $('setupConfirm').hidden = false;
   $('setupConfirmText').focus();
 }
@@ -345,6 +354,9 @@ async function applyPicked() {
   const label = $('setupPick').selectedOptions[0]?.text || '';
   const f = fileSetups[Number(v.slice(2))];
   const m = v.startsWith('m:') ? { type: 'applySetup', name: v.slice(2) } : { type: 'applySetup', spec: f?.spec, label: f?.name || '', file: fileName };
+  // Whatever was applied replaces a setup link still waiting for its template.
+  if (pendingSetup !== null) donePending();
+  clearTimeout(waitTimer);
   $('setupDo').disabled = true;
   const r = await send(m).catch(() => ({ ok: false, error: 'disconnected' }));
   $('setupDo').disabled = false;
@@ -372,7 +384,7 @@ $('importFile').onchange = async () => {
     fillPick();
     const msgs = {
       size: () => t('errSetupSize', [file.name]), json: () => t('errSetupJson', [file.name]), format: () => t('errSetupFile'),
-      empty: () => t('errSetupEmpty'), name: () => t('errSetupName'), duplicate: () => t('errSetupDuplicate', [r.name]),
+      top: () => t('errSetupTop', [r.field]), empty: () => t('errSetupEmpty'), name: () => t('errSetupName'), duplicate: () => t('errSetupDuplicate', [r.name]),
       invalid: () => (r.line ? t('errSetupEntryLine', [r.name || file.name, r.field, String(r.line)]) : t('errSetupEntry', [r.name || file.name, r.field || '?'])),
     };
     setupSay((msgs[r.reason] || msgs.format)(), true);

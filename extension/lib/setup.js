@@ -38,6 +38,9 @@ export function checkSetup(spec) {
   if (!IDLE_CHOICES.includes(s.idleMin)) return { ok: false, field: 'idleMin' };
   if (!WINDOW_CHOICES.includes(s.windowMin)) return { ok: false, field: 'windowMin' };
   if (!Array.isArray(s.allowList) || s.allowList.some((e) => typeof e !== 'string')) return { ok: false, field: 'allowList' };
+  // One entry per list item: a line break inside one would turn it into two entries.
+  const broken = s.allowList.findIndex((e) => /[\r\n]/.test(e));
+  if (broken >= 0) return { ok: false, field: 'allowList', line: broken + 1 };
   const list = parseList(s.allowList.join('\n'));
   if (list.badLine) return { ok: false, field: 'allowList', line: list.badLine };
   const pin = (v) => (v == null ? null : typeof v === 'string' ? (PIN_RE.test(v) ? { plain: v } : undefined) : isRecord(v) ? { record: { salt: v.salt, iter: v.iter, hash: v.hash } } : undefined);
@@ -59,26 +62,39 @@ export function exportSetup(cfg) {
   };
 }
 
+// Top-level fields of the two file shapes, exactly as written (a misspelt "defauts" must not
+// silently drop the defaults with their PINs). The office shape matches profile-lock-setup.ps1.
+const EXPORT_KEYS = new Set(['format', 'version', 'exported', 'profile']);
+const OFFICE_KEYS = new Set(['format', 'extensionId', 'browser', 'defaults', 'profiles', 'unmanagedProfiles', 'comment']);
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
 /**
  * Reads a setup file: either one profile { format, profile } (an export) or a whole office
  * { format, defaults?, profiles: [ { name, ... } ] } as profile-lock-setup.ps1 takes it.
  * Every entry is checked here, so a bad file is refused before anything can be applied.
  * Returns { ok: true, setups: [{ name, spec }] } or { ok: false, reason, name?, field?, line? }
- * with reason json | format | empty | name | duplicate | invalid.
+ * with reason json | format | top | empty | name | duplicate | invalid.
  */
 export function readSetupFile(text) {
   let j;
   try { j = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch { return { ok: false, reason: 'json' }; }
-  if (!j || typeof j !== 'object' || j.format !== FILE_FORMAT) return { ok: false, reason: 'format' };
+  if (!isObject(j) || j.format !== FILE_FORMAT) return { ok: false, reason: 'format' };
+  const single = Object.hasOwn(j, 'profile');
+  const allowed = single ? EXPORT_KEYS : OFFICE_KEYS;
+  const stray = Object.keys(j).find((k) => !allowed.has(k));
+  if (stray !== undefined) return { ok: false, reason: 'top', field: stray };
   let setups;
-  if (j.profile && typeof j.profile === 'object' && !Array.isArray(j.profile)) setups = [{ name: '', spec: j.profile }];
-  else {
+  if (single) {
+    if (!isObject(j.profile)) return { ok: false, reason: 'invalid', name: '', field: 'profile' };
+    setups = [{ name: '', spec: j.profile }];
+  } else {
     if (!Array.isArray(j.profiles) || !j.profiles.length) return { ok: false, reason: 'empty' };
-    const defaults = j.defaults && typeof j.defaults === 'object' && !Array.isArray(j.defaults) ? j.defaults : {};
+    if (Object.hasOwn(j, 'defaults') && !isObject(j.defaults)) return { ok: false, reason: 'invalid', name: '', field: 'defaults' };
+    const defaults = j.defaults || {};
     setups = [];
     const seen = new Set();
     for (const p of j.profiles) {
-      if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !p.name.trim()) return { ok: false, reason: 'name' };
+      if (!isObject(p) || typeof p.name !== 'string' || !p.name.trim()) return { ok: false, reason: 'name' };
       const name = p.name.trim();
       if (seen.has(name.toLowerCase())) return { ok: false, reason: 'duplicate', name };
       seen.add(name.toLowerCase());

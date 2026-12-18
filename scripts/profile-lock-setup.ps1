@@ -82,44 +82,56 @@ $ExtRoot = Join-Path $RegistryRoot '3rdparty\extensions'
 
 function Get-Prop($Obj, [string]$Name) {
   # The leading comma keeps arrays whole: PowerShell would unroll a one-element list.
-  if ($null -ne $Obj -and $Obj -is [psobject] -and $Obj.PSObject.Properties.Name -contains $Name) { return , $Obj.$Name }
+  if ($null -ne $Obj -and $Obj -is [psobject] -and $Obj.PSObject.Properties.Name -ccontains $Name) { return , $Obj.$Name }
   return $null
 }
-function Test-Prop($Obj, [string]$Name) { $null -ne $Obj -and $Obj.PSObject.Properties.Name -contains $Name }
+function Test-Prop($Obj, [string]$Name) { $null -ne $Obj -and $Obj.PSObject.Properties.Name -ccontains $Name }
 function Test-Object($Obj) { $Obj -is [System.Management.Automation.PSCustomObject] }
 
 # ---------- checks, the same rules as the extension (lib/setup.js, lib/allowlist.js) ----------
 function Test-Pin($v) { $v -is [string] -and [regex]::IsMatch($v, '\A[0-9]{4,12}\z') } # ASCII digits only, no trailing newline
 
+# The extension (lib/allowlist.js) decides with the browser's URL parser. This mirrors it, and
+# where the two parsers could differ it refuses: a refusal here costs a retry, an acceptance
+# the extension refuses would stop the setup after the policies were written.
+function Test-Ipv4([string]$h) {
+  $parts = $h.Split('.')
+  if ($parts.Count -ne 4) { return $false }
+  foreach ($p in $parts) { if ($p -notmatch '\A(0|[1-9][0-9]{0,2})\z' -or [int]$p -gt 255) { return $false } }
+  return $true
+}
+# A host whose last label is a number is an IPv4 address to the browser ("lab.123", "0x7f.1"):
+# only the plain dotted form is taken.
+function Test-HostName([string]$h) {
+  $last = ($h.TrimEnd('.') -split '\.')[-1]
+  if ($last -match '\A([0-9]+|0[xX][0-9a-fA-F]*)\z') { return Test-Ipv4 $h }
+  try { $ascii = (New-Object Globalization.IdnMapping).GetAscii($h).ToLowerInvariant() } catch { return $false }
+  if ($ascii.Length -gt 253) { return $false }
+  if ($ascii -ne 'localhost' -and -not $ascii.Contains('.')) { return $false }
+  foreach ($label in $ascii.Split('.')) { if ($label -cnotmatch '\A[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\z') { return $false } }
+  return $true
+}
 function Test-AllowEntry([string]$e) {
+  if ($e -match '[\x00-\x1f\x7f]') { return $false } # one entry per item: no line breaks, tabs or other control characters
   $s = $e.Trim()
   if (-not $s) { return $true }
-  if ($s -match '^(?i)https?://') {
+  if ($s -match '\A(?i)https?://') {
     if ($s.Contains('#')) { return $false }
     $u = $null
     if (-not [Uri]::TryCreate($s, [UriKind]::Absolute, [ref]$u)) { return $false }
     if ($u.UserInfo) { return $false }
     if ($u.Scheme -notin 'http', 'https') { return $false }
-    return [bool]$u.Host
+    if ($u.HostNameType -eq [UriHostNameType]::IPv6) { return $true }
+    return ($u.Host -and (Test-HostName $u.Host))
   }
-  $raw = ($s -replace '^\*\.', '') -replace '/+$', ''
-  if ($raw -match '[:/?#@\\\s]') { return $false }
-  if ($raw -match '^[0-9.]+$') { # IPv4: only the plain dotted form, as the browser writes it
-    $parts = $raw.Split('.')
-    if ($parts.Count -ne 4) { return $false }
-    foreach ($p in $parts) { if ($p -notmatch '^(0|[1-9][0-9]{0,2})$' -or [int]$p -gt 255) { return $false } }
-    return $true
-  }
-  try { $ascii = (New-Object Globalization.IdnMapping).GetAscii($raw).ToLowerInvariant() } catch { return $false }
-  if ($ascii.Length -gt 253) { return $false }
-  if ($ascii -ne 'localhost' -and -not $ascii.Contains('.')) { return $false }
-  foreach ($label in $ascii.Split('.')) { if ($label -notmatch '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$') { return $false } }
-  return $true
+  $raw = ($s -replace '\A\*\.', '') -replace '/+\z', ''
+  if ($raw -match '[:/?#@\\\s%]') { return $false }
+  return Test-HostName $raw
 }
 
 function Test-Record($v) {
-  (Test-Object $v) -and (Get-Prop $v 'salt') -is [string] -and (Get-Prop $v 'salt') -cmatch '^[0-9a-f]{32}$' -and
-  (Get-Prop $v 'hash') -is [string] -and (Get-Prop $v 'hash') -cmatch '^[0-9a-f]{64}$' -and
+  (Test-Object $v) -and (Get-Prop $v 'salt') -is [string] -and (Get-Prop $v 'salt') -cmatch '\A[0-9a-f]{32}\z' -and
+  (Get-Prop $v 'hash') -is [string] -and (Get-Prop $v 'hash') -cmatch '\A[0-9a-f]{64}\z' -and
   (Get-Prop $v 'iter') -is [int] -and (Get-Prop $v 'iter') -ge $IterMin -and (Get-Prop $v 'iter') -le $IterMax
 }
 
@@ -138,8 +150,9 @@ function ConvertTo-Setup($Defaults, $Entry, [switch]$Hash) {
   foreach ($src in @($Defaults, $Entry)) {
     if ($null -eq $src) { continue }
     foreach ($p in $src.PSObject.Properties) {
-      if ($p.Name -in 'name', 'braveProfile') { continue }
-      if ($p.Name -notin $Keys) { throw "unknown field '$($p.Name)'" }
+      # Field names exactly as the extension spells them: "LockEnabled" is refused there too.
+      if ($p.Name -cin 'name', 'braveProfile') { continue }
+      if ($p.Name -cnotin $Keys) { throw "unknown field '$($p.Name)'" }
       $s[$p.Name] = $p.Value
     }
   }
@@ -206,6 +219,31 @@ function Remove-KeyIfEmpty([string]$Path) {
   if ((Test-Path $Path) -and -not (Get-ChildItem $Path) -and -not (Get-Item $Path).Property) { Remove-Item $Path }
 }
 
+function Test-PinMatch([string]$Pin, $Rec) {
+  $salt = [byte[]]::new(16)
+  for ($i = 0; $i -lt 16; $i++) { $salt[$i] = [Convert]::ToByte($Rec.salt.Substring($i * 2, 2), 16) }
+  $kdf = New-Object Security.Cryptography.Rfc2898DeriveBytes($Pin, $salt, [int]$Rec.iter, [Security.Cryptography.HashAlgorithmName]::SHA256)
+  (($kdf.GetBytes(32) | ForEach-Object { $_.ToString('x2') }) -join '') -ceq $Rec.hash
+}
+# Compares a checked setup from the file (plain PINs or records) with the stored one (records).
+# Returns '' when they match, else the first differing field.
+function Compare-Setup($File, $Stored) {
+  foreach ($k in 'label', 'lockEnabled', 'idleMin', 'blockDownloads', 'windowAllowed', 'windowMin') {
+    if ([string]$File[$k] -cne [string](Get-Prop $Stored $k)) { return $k }
+  }
+  $list = Get-Prop $Stored 'allowList' # (Get-Prop returns a list whole: no @() around it)
+  if (($File.allowList -join "`n") -cne ($list -join "`n")) { return 'allowList' }
+  foreach ($k in 'profilePin', 'adminPin') {
+    $f = $File[$k]; $st = Get-Prop $Stored $k
+    if (($null -eq $f) -ne ($null -eq $st)) { return $k }
+    if ($null -eq $f) { continue }
+    if (-not (Test-Record $st)) { return $k }
+    if ($f -is [string]) { if (-not (Test-PinMatch $f $st)) { return $k } }
+    elseif ($f.salt -cne $st.salt -or $f.iter -ne $st.iter -or $f.hash -cne $st.hash) { return $k }
+  }
+  ''
+}
+
 # Reads and checks the whole setup file. Never prints its content: a JSON error could quote PINs.
 function Read-SetupFile([switch]$Hash) {
   $path = Resolve-Path -LiteralPath $SetupFile -ErrorAction SilentlyContinue
@@ -214,7 +252,7 @@ function Read-SetupFile([switch]$Hash) {
   try { $file = $text | ConvertFrom-Json -ErrorAction Stop } catch { $file = $null }
   if (-not (Test-Object $file)) { throw 'The setup file is not valid JSON (check commas, quotes and brackets in an editor; its content is not shown here because it holds PINs).' }
   if ((Get-Prop $file 'format') -ne $Format) { throw "Not a Profile Lock setup file (""format"" must be ""$Format"")." }
-  foreach ($p in $file.PSObject.Properties) { if ($p.Name -notin $TopKeys) { throw "Unknown top-level field '$($p.Name)' (allowed: $($TopKeys -join ', '))." } }
+  foreach ($p in $file.PSObject.Properties) { if ($p.Name -cnotin $TopKeys) { throw "Unknown top-level field '$($p.Name)' (allowed: $($TopKeys -join ', '))." } }
   $id = if ($ExtensionId) { $ExtensionId } else { [string](Get-Prop $file 'extensionId') }
   if ($id -notmatch '^[a-p]{32}$') { throw 'Extension ID missing or invalid (still the placeholder?): put the 32-letter Chrome Web Store ID into "extensionId" or pass -ExtensionId.' }
 
@@ -223,7 +261,7 @@ function Read-SetupFile([switch]$Hash) {
   if (Test-Prop $file 'browser') {
     if (-not (Test-Object $browser)) { throw '"browser" must be an object, e.g. { "blockDangerousDownloads": true }.' }
     foreach ($p in $browser.PSObject.Properties) {
-      if (-not $BrowserKeys.ContainsKey($p.Name)) { throw "Unknown browser option '$($p.Name)' (allowed: $($BrowserKeys.Keys -join ', '))." }
+      if ($BrowserKeys.Keys -cnotcontains $p.Name) { throw "Unknown browser option '$($p.Name)' (allowed: $($BrowserKeys.Keys -join ', '))." }
       if ($p.Value -isnot [bool]) { throw "Browser option '$($p.Name)' must be true or false." }
       if ($p.Value) { $switches[$BrowserKeys[$p.Name]] = $true }
     }
@@ -283,7 +321,15 @@ function Resolve-Rows($Plan, $Known) {
   if ($open.Count) { $problems += "Brave profiles neither set up nor listed in ""unmanagedProfiles"": $(($open | ForEach-Object { "'$($_.Name)' ($($_.Dir))" }) -join ', ')." }
   if ($problems.Count) {
     $existing = ($Known | ForEach-Object { "'$($_.Name)' ($($_.Dir))" }) -join ', '
-    throw (($problems -join "`n") + "`nBrave profiles in ${UserDataDir}: $existing.`nCreate missing profiles in Brave first (an earlier run may have blocked new profiles: set ""allowNewProfiles"": true for this run), or fix ""braveProfile"" / ""unmanagedProfiles"". Nothing was written.")
+    $hint = "Create missing profiles in Brave first, or fix ""braveProfile"" / ""unmanagedProfiles""."
+    $add = (Get-ItemProperty $RegistryRoot -ErrorAction SilentlyContinue).BrowserAddPersonEnabled
+    if ($add -eq 0) {
+      $hint = "New Brave profiles are blocked by policy (BrowserAddPersonEnabled = 0). To add one: in an elevated PowerShell run" +
+        "`n  .\brave-lockdown.ps1 -Apply -ExtensionId $($Plan.Id) -AllowNewProfiles$(($Plan.Switches.Keys | Where-Object { $_ -ne 'AllowNewProfiles' } | Sort-Object | ForEach-Object { " -$_" }) -join '')" +
+        "`nthen restart Brave, create the profile, and run this again (with ""allowNewProfiles"": false in the file, new profiles are blocked again afterwards)." +
+        "`nIf the value is still 0 after that, another tool set it: ask whoever manages that policy."
+    }
+    throw (($problems -join "`n") + "`nBrave profiles in ${UserDataDir}: $existing.`n$hint`nNothing was written.")
   }
   , $skipped
 }
@@ -299,7 +345,7 @@ function Show-Plan($Plan, $Skipped) {
       Exceptions = $(if ($s.allowList.Count) { $s.allowList -join ' ' } else { '-' })
     }
   } | Format-Table -AutoSize -Wrap | Out-String -Width 220
-  if (@($Skipped).Count) { "Not managed (as listed): $(($Skipped | ForEach-Object { "'$($_.Name)' ($($_.Dir))" }) -join ', ')" }
+  if (@($Skipped).Count) { "No setup from this file (unmanagedProfiles; browser policies and Profile Lock still apply there, with that profile's own settings): $(($Skipped | ForEach-Object { "'$($_.Name)' ($($_.Dir))" }) -join ', ')" }
 }
 
 # ---------- Status ----------
@@ -340,6 +386,11 @@ if ($Clear) {
 }
 
 $who = "$env:USERDOMAIN\$env:USERNAME"
+# The options a follow-up command needs, so a copied hint works as printed.
+$carry = ''
+if ($Scope -eq 'User') { $carry += ' -Scope User' }
+if ($PSBoundParameters.ContainsKey('UserDataDir')) { $carry += " -UserDataDir '$UserDataDir'" }
+if ($PSBoundParameters.ContainsKey('ExtensionId')) { $carry += " -ExtensionId $ExtensionId" }
 
 # ---------- Install ----------
 if ($Install) {
@@ -363,9 +414,10 @@ if ($Install) {
   if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
   New-ItemProperty $key -Name profiles -PropertyType String -Value $json -Force | Out-Null
   "Stored $($plan.Setups.Count) setup(s) in $key (PINs as hashes)."
-  'Next: close Brave completely (also the tray icon), start it once and wait until Profile Lock shows in the toolbar,'
-  'then, in a NORMAL (not elevated) PowerShell as the Windows user who uses Brave:'
-  "  .\profile-lock-setup.ps1 -Open -SetupFile $SetupFile"
+  'Next: close Brave completely (also the tray icon), start it once and check brave://extensions (Profile Lock, this ID,'
+  'enabled, "installed by your administrator") and brave://policy (Profile Lock: profiles, no error). Then, in a NORMAL'
+  '(not elevated) PowerShell as the Windows user who uses Brave, with this same file unchanged:'
+  "  .\profile-lock-setup.ps1 -Open -SetupFile '$SetupFile'$carry"
   return
 }
 
@@ -379,12 +431,20 @@ if ($null -eq $known) { throw "No Brave profiles in $UserDataDir for $who." }
 $key = Join-Path $ExtRoot "$($plan.Id)\policy"
 $raw = if (Test-Path $key) { (Get-ItemProperty $key -ErrorAction SilentlyContinue).profiles } else { $null }
 if (-not $raw) { throw "No stored setups in $key. Run -Install first (elevated)." }
-$stored = @(($raw | ConvertFrom-Json).PSObject.Properties.Name)
-$rows = @($plan.Rows | Where-Object { -not $Only -or $_.Name -in $Only })
-if ($Only) { foreach ($o in $Only) { if ($o -notin $plan.Rows.Name) { throw "-Only: no setup '$o' in the file." } } }
-$missing = @($rows | Where-Object { $_.Name -notin $stored })
-if ($missing.Count) { throw "Not stored yet: $(($missing | ForEach-Object { $_.Name }) -join ', '). Run -Install again with this file." }
+$stored = $raw | ConvertFrom-Json
+$rows = @($plan.Rows | Where-Object { -not $Only -or $_.Name -cin $Only })
+if ($Only) { foreach ($o in $Only) { if ($o -cnotin $plan.Rows.Name) { throw "-Only: no setup '$o' in the file (names are case-sensitive)." } } }
+# The profiles get what -Install stored, not this file: refuse unless they are the same.
+$stale = @()
+foreach ($r in $rows) {
+  if (-not (Test-Prop $stored $r.Name)) { $stale += "'$($r.Name)': not stored"; continue }
+  $why = Compare-Setup $plan.Setups[$r.Name] (Get-Prop $stored $r.Name)
+  if ($why) { $stale += "'$($r.Name)': $why" }
+}
+if ($stale.Count) { throw "This file differs from the setups stored by -Install: $($stale -join '; ').`nRun -Install again with this file (elevated), then -Open. Nothing was opened." }
 $exe = Find-Brave
+# An explicit data folder goes to Brave too, so it opens the profile that was checked.
+$dataArg = if ($PSBoundParameters.ContainsKey('UserDataDir')) { "--user-data-dir=`"$UserDataDir`" " } else { '' }
 $ready = @(); $pending = @()
 foreach ($r in $rows) {
   # The force-installed extension has a folder in the profile once Brave installed it there.
@@ -392,20 +452,20 @@ foreach ($r in $rows) {
 }
 foreach ($r in $ready) {
   $url = "chrome-extension://$($plan.Id)/pages/options.html?setup=$([uri]::EscapeDataString($r.Name))"
-  $argLine = "--profile-directory=`"$($r.Dir)`" `"$url`""
+  $argLine = "$dataArg--profile-directory=`"$($r.Dir)`" `"$url`""
   if ($DryRun) { "[dry-run] $exe $argLine"; continue }
   Start-Process -FilePath $exe -ArgumentList $argLine
   "Launch requested: '$($r.BraveProfile)' ($($r.Dir)) with setup '$($r.Name)'."
   Start-Sleep -Seconds 3
 }
 foreach ($r in $pending) {
-  if ($DryRun) { "[dry-run] $exe --profile-directory=`"$($r.Dir)`"   (extension not installed there yet)"; continue }
-  Start-Process -FilePath $exe -ArgumentList "--profile-directory=`"$($r.Dir)`""
-  "Not ready: Profile Lock is not installed in '$($r.BraveProfile)' ($($r.Dir)) yet. Opened the profile so Brave installs it; wait a minute, then: .\profile-lock-setup.ps1 -Open -SetupFile $SetupFile -Only '$($r.Name)'"
+  if ($DryRun) { "[dry-run] $exe $dataArg--profile-directory=`"$($r.Dir)`"   (extension not installed there yet)"; continue }
+  Start-Process -FilePath $exe -ArgumentList "$dataArg--profile-directory=`"$($r.Dir)`""
+  "Not ready: Profile Lock is not installed in '$($r.BraveProfile)' ($($r.Dir)) yet. Opened the profile so Brave installs it; wait a minute, then: .\profile-lock-setup.ps1 -Open -SetupFile '$SetupFile'$carry -Only '$($r.Name)'"
   Start-Sleep -Seconds 3
 }
 ''
 "Requested: $($ready.Count)   Not ready: $($pending.Count)   (of $($rows.Count))"
-'In each window: a profile without a PIN shows "... uebernommen" in the Einrichtung card. A locked profile asks for its'
+'Each profile opens a settings tab (in its window if it is already open). A profile without a PIN shows "... uebernommen" in the Einrichtung card. A locked profile asks for its'
 'current profile PIN first; then the settings ask for the current admin PIN (or profile PIN), then "Ersetzen".'
 'Keep the setup file until every profile shows its setup and the checks in the playbook passed; then delete it.'

@@ -135,7 +135,8 @@ async function main() {
   // --- settings guard ---
   await msg(optId, { type: 'closeSettings' });
   await b.send('Page.reload', {}, await b.attach(optId)).catch(() => {});
-  await sleep(800);
+  await sleep(300); // the old document may still answer right after the reload request
+  await pageReady(optId);
   check('closed settings show the PIN gate', await b.eval(optId, `!document.getElementById('gate').hidden && document.getElementById('settings').hidden`));
   const gate = (pin) => b.eval(optId, `(async()=>{document.getElementById('gatePin').value='${pin}';document.getElementById('gateForm').requestSubmit();await new Promise(r=>setTimeout(r,900));return !document.getElementById('settings').hidden})()`);
   await shot(optId, 'settings-gate');
@@ -144,7 +145,7 @@ async function main() {
   check('save without session is refused', (await msg(optId, { type: 'closeSettings' })) && (await msg(optId, { type: 'saveSettings', patch: { blockDownloads: false } })).error === 'settingsLocked');
   await gate(PIN);
   const optB = await b.open(ext('pages/options.html'));
-  await sleep(800);
+  await pageReady(optB);
   check('other settings tab: profile PIN opens it', (await msg(optB, { type: 'openSettings', pin: PIN })).ok);
   await b.eval(optId, `(async()=>{document.getElementById('adminPin').value='${ADMIN}';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1500))})()`);
   check('new admin PIN ends the other tab\'s access', (await msg(optB, { type: 'saveSettings', patch: { blockDownloads: false } })).error === 'settingsLocked');
@@ -174,10 +175,10 @@ async function main() {
   const restored = await b.eval(optId, `(async()=>{document.getElementById('gatePin').value='${ADMIN}';document.getElementById('gateForm').requestSubmit();await new Promise(r=>setTimeout(r,1200));return document.getElementById('label').value+'|'+document.getElementById('state').textContent})()`);
   check('draft restored as unsaved after the PIN', restored.startsWith('Katharina K|Ungespeichert'), restored);
   await b.eval(optId, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-  check('undoing the only change makes the page clean', (await b.eval(optId, `document.getElementById('state').textContent`)).startsWith('Änderungen werden'));
+  check('undoing the only change makes the page clean', (await b.eval(optId, `document.getElementById('state').textContent`)).startsWith('Änderungen in den Feldern werden'));
   // Two live tabs: a label-only save must not roll back what the other tab saved.
   const optC = await b.open(ext('pages/options.html'));
-  await sleep(800);
+  await pageReady(optC);
   await msg(optC, { type: 'openSettings', pin: ADMIN });
   await b.eval(optC, `window.dispatchEvent(new Event('focus'))`);
   await sleep(500);
@@ -190,7 +191,7 @@ async function main() {
   // Stale PIN action: the profile PIN was re-set in another tab; this tab's PIN change is
   // refused and its typed PIN cleared (the admin guard is unchanged, so both tabs stay open).
   const stale = await b.open(ext('pages/options.html'));
-  await sleep(800);
+  await pageReady(stale);
   await msg(stale, { type: 'openSettings', pin: ADMIN });
   await b.eval(stale, `window.dispatchEvent(new Event('focus'))`);
   await sleep(500);
@@ -318,7 +319,7 @@ const applyPick = (tid, value, { cancel = false } = {}) => b.eval(tid, `(async()
 async function setupFlow() {
   await freshBrowser(UDD2);
   let opt = (await b.pages()).find((p) => p.url.includes('/pages/options.html'))?.targetId || (await b.open(ext('pages/options.html')));
-  await sleep(800);
+  await pageReady(opt);
   let r = await importFile(opt, 'not json', 'x.json');
   check('import: a file that is no JSON is refused by name', /x\.json ist keine gültige JSON-Datei/.test(r.msg), r.msg);
   r = await importFile(opt, JSON.stringify(SETUP_FILE), 'praxis.json');
@@ -331,12 +332,19 @@ async function setupFlow() {
   await sleep(300);
   await b.eval(opt, `(()=>{const p=document.getElementById('setupPick');p.value='f:1';p.dispatchEvent(new Event('change'));document.getElementById('setupApply').click();document.getElementById('setupCard').scrollIntoView({ block: 'center' })})()`);
   await shot(opt, 'settings-setup-confirm-narrow', { width: 480, height: 800 });
+  await shot(opt, 'settings-setup-confirm-narrow', { width: 480, height: 800, dark: true });
   await b.send('Emulation.clearDeviceMetricsOverride', {}, narrow);
   await b.eval(opt, `document.getElementById('setupCancel').click()`);
   r = await importFile(opt, JSON.stringify({ ...SETUP_FILE, profiles: [...SETUP_FILE.profiles, { name: 'praxis ' }] }), 'dup.json');
   check('import: duplicate names refused, the previous file is dropped', /„praxis“ kommt in der Datei doppelt vor/.test(r.msg) && !r.row, JSON.stringify(r));
   r = await importFile(opt, JSON.stringify({ ...SETUP_FILE, profiles: [SETUP_FILE.profiles[0], { ...SETUP_FILE.profiles[1], allowList: ['ok.at', 'https://x.at/#/a'] }] }), 'bad.json');
   check('import: a bad entry is refused on loading, with name, field and entry', /„Katharina“: Feld „allowList“, Eintrag 2 ist ungültig/.test(r.msg) && !r.row, r.msg);
+  r = await importFile(opt, JSON.stringify({ ...SETUP_FILE, defauts: SETUP_FILE.defaults, defaults: undefined }), 'typo.json');
+  check('import: a misspelt top-level field is refused by name', /Unbekanntes Feld „defauts“/.test(r.msg) && !r.row, r.msg);
+  r = await importFile(opt, JSON.stringify({ ...SETUP_FILE, defaults: [SETUP_FILE.defaults] }), 'arr.json');
+  check('import: defaults that are no object are refused', /Feld „defaults“/.test(r.msg) && !r.row, r.msg);
+  r = await importFile(opt, JSON.stringify({ ...SETUP_FILE, profile: {} }), 'mixed.json');
+  check('import: an export mixed with a profile list is refused', /Unbekanntes Feld/.test(r.msg) && !r.row, r.msg);
   r = await importFile(opt, JSON.stringify(SETUP_FILE), 'praxis.json');
   r = await applyPick(opt, 'f:1', { cancel: true });
   check('setup: cancel changes nothing', r.confirm && !(await status(opt)).lock.hasPin);
@@ -361,6 +369,7 @@ async function setupFlow() {
   // Round trip: reset, then the exported file brings back the same PINs.
   await b.eval(opt, `(async()=>{const x=document.getElementById('reset');x.click();await new Promise(r=>setTimeout(r,150));x.click();await new Promise(r=>setTimeout(r,1000))})()`);
   check('reset before the round trip', !(await status(opt)).lock.hasPin);
+  check('reset: the old setup message is gone', !(await b.eval(opt, `document.getElementById('setupMsg').textContent`)));
   r = await importFile(opt, JSON.stringify({ format: 'spqrk-profile-lock-setup', version: 1, profile: ex.profile }), 'profile-lock-katharina.json');
   check('import: a one-profile export is chosen at once', r.opts.length === 2 && !r.applyDisabled, JSON.stringify(r));
   r = await applyPick(opt, 'f:0');
@@ -374,16 +383,24 @@ async function setupFlow() {
   await sleep(800);
   check('round trip: the exported PIN unlocks, a wrong one does not', !wrong.ok && (await b.urlOf(after)).startsWith(SITE), await b.urlOf(after));
   // A setup link opened while the profile is locked comes back after the PIN and is still pending.
-  await msg(after, { type: 'lock' }).catch(() => {});
-  await sleep(800);
+  const locker = await b.open(ext('pages/options.html'));
+  await pageReady(locker);
+  await msg(locker, { type: 'lock' }).catch(() => {}); // from an extension page: a web page has no runtime messaging
+  check('locked link: the profile is locked first', await waitFor(async () => (await b.pages()).some((p) => isLock(p.url)), 4000));
   const link = await b.open(ext('pages/options.html?setup=Nirgends'));
-  await waitFor(async () => isLock(await b.urlOf(link)), 4000);
+  check('locked link: the link shows the lock page', await waitFor(async () => isLock(await b.urlOf(link)), 4000), await b.urlOf(link));
   await sleep(600);
   await msg(link, { type: 'unlock', pin: '2468' }).catch(() => {});
   await sleep(1500);
   check('locked setup link: back on the settings page after the PIN', (await b.urlOf(link)).startsWith(ext('pages/options.html')), await b.urlOf(link));
   const pend = await b.eval(link, `(async()=>{document.getElementById('gatePin').value='908172';document.getElementById('gateForm').requestSubmit();await new Promise(r=>setTimeout(r,1500));return document.getElementById('setupMsg').textContent})()`);
   check('locked setup link: the setup is still pending after both PINs', /Warte auf die Vorlage „Nirgends“/.test(pend), pend);
+  // Applying something else by hand cancels the waiting link: a late template must not overwrite it.
+  await importFile(link, JSON.stringify({ format: 'spqrk-profile-lock-setup', profile: { label: 'Chosen' } }), 'chosen.json');
+  r = await applyPick(link, 'f:0');
+  await sleep(3500); // longer than one retry of the waiting link
+  const after2 = await b.eval(link, `JSON.stringify({ pending: sessionStorage.getItem('pendingSetup'), msg: document.getElementById('setupMsg').textContent })`);
+  check('manual setup cancels a waiting link', (await status(link)).label === 'Chosen' && JSON.parse(after2).pending === null && /übernommen/.test(JSON.parse(after2).msg), after2);
   await b.close();
 
   // The setup script's policy path: needs an elevated shell, and must not touch an existing policy.
@@ -391,9 +408,9 @@ async function setupFlow() {
   try { execFileSync('net', ['session'], { stdio: 'ignore' }); elevated = true; } catch {}
   if (!elevated) { console.log('SKIP  setup script policy path (?setup= with managed storage): run the suite elevated'); return; }
   const polKey = `HKCU\\Software\\Policies\\BraveSoftware\\Brave\\3rdparty\\extensions\\${id}\\policy`;
-  let exists = true;
-  try { execFileSync('reg', ['query', polKey, '/v', 'profiles'], { stdio: 'ignore' }); } catch { exists = false; }
-  if (exists) { console.log(`SKIP  setup script policy path: ${polKey} already holds setups; not touching them`); return; }
+  let exists = true; // reg query: 0 = found, 1 = not there; anything else is unknown, so hands off
+  try { execFileSync('reg', ['query', polKey, '/v', 'profiles'], { stdio: 'ignore' }); } catch (e) { exists = e.status === 1 ? false : null; }
+  if (exists !== false) { console.log(`SKIP  setup script policy path: ${polKey} ${exists ? 'already holds setups' : 'could not be read'}; not touching it`); return; }
   const UDD3 = join(SCRATCH, 'udd-managed');
   const fakeUd = join(SCRATCH, 'ud-fake');
   mkdirSync(fakeUd, { recursive: true });

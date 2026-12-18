@@ -275,7 +275,7 @@
     "message": "Unsaved changes. They take effect only after saving."
   },
   "clean": {
-    "message": "Changes take effect only after saving."
+    "message": "Changes to the fields take effect only after saving."
   },
   "settingsOpenUntil": {
     "message": "Open while this page stays open (until $T$ at most).",
@@ -649,5 +649,13 @@
   },
   "exportDirty": {
     "message": "Unsaved changes are not included."
+  },
+  "errSetupTop": {
+    "message": "Unknown field “$FIELD$” in the file (typo?). Nothing loaded.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
   }
 }
