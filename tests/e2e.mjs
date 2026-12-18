@@ -150,6 +150,29 @@ async function main() {
   await sleep(800);
   check('closing the settings tab ends its grant', await b.eval(opt3, `!document.getElementById('gate').hidden`) && (await msg(opt3, { type: 'saveSettings', patch: { blockDownloads: false } })).error === 'settingsLocked');
   await b.send('Target.closeTarget', { targetId: opt3 });
+  // Draft: an unsaved change survives the end of access and comes back after the PIN.
+  await b.eval(optId, `(async()=>{const l=document.getElementById('label');l.value='Katharina K';l.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await msg(optId, { type: 'closeSettings' });
+  await b.eval(optId, `window.dispatchEvent(new Event('focus'))`);
+  await sleep(600);
+  check('ended access shows the gate', await b.eval(optId, `!document.getElementById('gate').hidden`));
+  const restored = await b.eval(optId, `(async()=>{document.getElementById('gatePin').value='${ADMIN}';document.getElementById('gateForm').requestSubmit();await new Promise(r=>setTimeout(r,1200));return document.getElementById('label').value+'|'+document.getElementById('state').textContent})()`);
+  check('draft restored as unsaved after the PIN', restored.startsWith('Katharina K|Ungespeichert'), restored);
+  await b.eval(optId, `(async()=>{const l=document.getElementById('label');l.value='Katharina';l.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  check('undoing the only change makes the page clean', (await b.eval(optId, `document.getElementById('state').textContent`)).startsWith('Änderungen werden'));
+  // Two live tabs: a label-only save must not roll back what the other tab saved.
+  const optC = await b.open(ext('pages/options.html'));
+  await sleep(800);
+  await msg(optC, { type: 'openSettings', pin: ADMIN });
+  await b.eval(optC, `window.dispatchEvent(new Event('focus'))`);
+  await sleep(500);
+  await b.eval(optId, `(async()=>{document.getElementById('windowMin').value='15';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
+  const conflict = await b.eval(optC, `(async()=>{document.getElementById('windowMin').value='30';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200));return document.getElementById('msg').textContent})()`);
+  check('stale tab: conflicting save refused', /anderen Tab/.test(conflict), conflict);
+  await b.eval(optC, `(async()=>{document.getElementById('label').value='Katharina';document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200))})()`);
+  s = await status(optC);
+  check('label-only save keeps the other tab\'s values', s.downloads.windowMin === 15 && s.downloads.block);
+  await b.send('Target.closeTarget', { targetId: optC });
   check('window still opens with the profile PIN (owner)', (await msg(pop, { type: 'openDownloads', pin: PIN })).ok);
 
   // --- lock ---

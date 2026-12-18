@@ -333,5 +333,11 @@
   },
   "pinReenter": {
     "message": "Access had ended. Please enter new PINs again."
+  },
+  "errConflict": {
+    "message": "These settings were changed in another tab meanwhile. The current values are loaded; please make the change again."
+  },
+  "notifyNotStoppedTitle": {
+    "message": "Download not stopped for certain"
   }
 }

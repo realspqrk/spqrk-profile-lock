@@ -333,5 +333,11 @@
   },
   "pinReenter": {
     "message": "Die Freigabe war abgelaufen. Neue PINs bitte erneut eingeben."
+  },
+  "errConflict": {
+    "message": "In einem anderen Tab wurden diese Einstellungen inzwischen geändert. Die aktuellen Werte sind geladen; bitte die Änderung erneut vornehmen."
+  },
+  "notifyNotStoppedTitle": {
+    "message": "Download nicht sicher gestoppt"
   }
 }

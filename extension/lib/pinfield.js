@@ -55,5 +55,7 @@ export function pinForm(o) {
     show(r?.error === 'disconnected' ? t('errDisconnected') : o.errorText?.(r) || t('wrongPin'));
     o.input.focus();
   });
-  return { show, wait };
+  /** Drops any running wait (e.g. the PIN kind changed) and clears field and message. */
+  const reset = () => { clearInterval(timer); button.disabled = false; o.input.value = ''; show(''); };
+  return { show, wait, reset };
 }

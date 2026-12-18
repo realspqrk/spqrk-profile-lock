@@ -245,7 +245,7 @@ async function cancelDownload(item) {
     const found = await chrome.downloads.search({ id: item.id }).catch(() => null);
     state = found?.[0]?.state; // undefined: query failed or item unknown -> try again
   }
-  if (state !== 'interrupted') { notify('dl-blocked', t('notifyBlockedTitle'), t('notifyNotStopped')); return; }
+  if (state !== 'interrupted') { notify('dl-blocked', t('notifyNotStoppedTitle'), t('notifyNotStopped')); return; }
   await chrome.downloads.erase({ id: item.id }).catch(() => {});
   // Generic text: a shared desktop's notification history must not list file names.
   const cfg = await getCfg().catch(() => DEFAULTS);
@@ -409,6 +409,10 @@ function saveSettings(p, sender) {
     const hadGuard = !!guardKind(cfg);
     const guardBefore = guardRev(cfg);
     const mine = liveUntil(cfg, sender);
+
+    // Optimistic check: the page sends the saved values its changes started from.
+    const current = { label: cfg.label, lockEnabled: cfg.lock.enabled, idleMin: String(cfg.lock.idleMin), blockDownloads: cfg.downloads.block, windowAllowed: cfg.downloads.windowAllowed, windowMin: String(cfg.downloads.windowMin) };
+    for (const [k, v] of Object.entries(p.expect || {})) if (k in current && current[k] !== v) return { ok: false, error: 'conflict' };
 
     if (typeof p.label === 'string') cfg.label = p.label.trim().slice(0, 40);
     if (p.newProfilePin != null) {

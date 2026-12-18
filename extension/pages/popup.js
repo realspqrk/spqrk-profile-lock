@@ -51,8 +51,8 @@ $('lockNow').onclick = async () => { await send({ type: 'lock' }); window.close(
 $('dlClose').onclick = async () => {
   const r = await send({ type: 'closeDownloads' }).catch(() => null);
   wasOpen = false;
-  const s = await render();
-  if (!r?.ok || s.downloads.openUntil) { form.show(t('popDlCloseFailed')); return; }
+  const s = await render().catch(() => null);
+  if (!r?.ok || !s || s.downloads.openUntil) { form.show(t('popDlCloseFailed')); return; }
   form.show(t('popDlBlockedAgain'), 'ok');
   if (!$('dlForm').hidden) $('dlPin').focus();
 };

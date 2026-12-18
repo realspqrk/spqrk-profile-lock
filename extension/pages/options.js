@@ -72,9 +72,9 @@ async function render(s) {
   const state = s ?? (await send({ type: 'status' }));
   const open = state.settings.open;
   if (shownOpen && !open && dirty) {
-    draft = readDraft();
-    draft.pinCleared = !!($('profilePin').value || $('adminPin').value); // never kept: re-enter
+    draft = { changes: readDraft(), pinCleared: !!($('profilePin').value || $('adminPin').value) }; // PINs never kept
   }
+  const guardChanged = shownGuard !== null && shownGuard !== state.settings.guard;
   shownOpen = open;
   shownGuard = state.settings.guard;
   $('gate').hidden = open;
@@ -86,6 +86,7 @@ async function render(s) {
     const admin = state.settings.guard === 'admin';
     $('gateSub').textContent = admin ? t('setGateAdmin') : t('setGateProfile');
     $('gatePin').placeholder = $('gatePinLabel').textContent = admin ? t('pinAdmin') : t('pinProfile');
+    if (guardChanged) gate.reset(); // the old PIN kind's wait and input do not apply
     const wait = state.lockoutSecs[admin ? 'admin' : 'profile'];
     if (wait) gate.wait(wait);
     $('gatePin').focus();
@@ -115,9 +116,13 @@ async function render(s) {
   dirty = false;
   setState('clean');
   base = readFields();
-  if (draft && applyDraft(draft)) { dirty = true; setState('dirty'); }
-  if (draft?.pinCleared) say(t('pinReenter'));
-  draft = null;
+  const d = draft;
+  draft = null; // consumed once, whatever happens next
+  if (d) {
+    applyDraft(d.changes);
+    recomputeDirty();
+    if (d.pinCleared) say(t('pinReenter'));
+  }
 }
 function syncEnabled() {
   const block = $('blockDownloads').checked;
@@ -155,14 +160,15 @@ function stage(key, on) {
 for (const key of Object.keys(staged)) $(key).onclick = () => { stage(key, !staged[key]); recomputeDirty(); };
 
 $('save').onclick = async () => {
-  const patch = {
-    label: $('label').value,
-    lockEnabled: $('lockEnabled').checked,
-    idleMin: Number($('idleMin').value),
-    blockDownloads: $('blockDownloads').checked,
-    windowAllowed: $('windowAllowed').checked,
-    windowMin: Number($('windowMin').value),
-  };
+  // Only what this page changed, with the value it started from: the worker refuses the save
+  // if another settings tab saved something else in the meantime.
+  const now = readFields();
+  const patch = { expect: {} };
+  for (const id of Object.keys(FIELDS)) {
+    if (now[id] === base[id]) continue;
+    patch[id] = FIELDS[id] === 'checked' ? now[id] : id === 'label' ? now[id] : Number(now[id]);
+    patch.expect[id] = base[id];
+  }
   if (staged.removeProfilePin) { patch.removeProfilePin = true; patch.lockEnabled = false; }
   else if ($('profilePin').value) patch.newProfilePin = $('profilePin').value;
   if (staged.removeAdminPin) patch.removeAdminPin = true;
@@ -178,6 +184,7 @@ $('save').onclick = async () => {
     return;
   }
   if (r.error === 'settingsLocked') { $('gateMsg').textContent = t('errSettingsLocked'); return render(); }
+  if (r.error === 'conflict') { await render(); say(t('errConflict')); return; }
   say(errText(r.error));
   const field = { pinFormatProfile: 'profilePin', pinFormatAdmin: 'adminPin', needProfilePin: 'profilePin' }[r.error];
   if (field) { $(field).setAttribute('aria-invalid', 'true'); $(field).setAttribute('aria-describedby', 'msg'); $(field).focus(); }
