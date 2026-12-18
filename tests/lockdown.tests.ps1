@@ -99,15 +99,16 @@ try {
   try { & $script -Apply -ExtensionId 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' -AllowNewProfiles -RegistryRoot $root -StateRoot $state 3>$null 6>$null | Out-Null } catch { $refused = $true }
   Check 'apply with a different ID is refused until undo' ($refused)
   Check 'the refused apply changed nothing' ($before -eq (Get-ItemProperty $root | Out-String) + (Get-ItemProperty $state | Out-String))
-  # A 0 that another admin set: -NewProfiles Allow refuses instead of pretending.
-  $saved = Val 'BrowserAddPersonEnabled'
-  New-ItemProperty $root -Name 'BrowserAddPersonEnabled' -Value 0 -PropertyType DWord -Force | Out-Null
+  # A 0 that another admin set (fresh keys, so no record of ours): -NewProfiles Allow refuses.
+  $fRoot = "$base\ForeignBrave"; $fState = "$base\ForeignState"
+  New-Item $fRoot -Force | Out-Null
+  New-ItemProperty $fRoot -Name 'BrowserAddPersonEnabled' -Value 0 -PropertyType DWord | Out-Null
   $foreign = $false
-  if (-not (Get-ItemProperty $state -ErrorAction SilentlyContinue).BrowserAddPersonEnabled) {
-    try { & $script -NewProfiles Allow -RegistryRoot $root -StateRoot $state 3>$null 6>$null | Out-Null } catch { $foreign = $_.Exception.Message -match 'not set by this script' }
-    Check '-NewProfiles Allow refuses a value it did not set' ($foreign -and (Val 'BrowserAddPersonEnabled') -eq 0)
-  }
-  if ($null -eq $saved) { Remove-ItemProperty $root -Name 'BrowserAddPersonEnabled' } else { New-ItemProperty $root -Name 'BrowserAddPersonEnabled' -Value $saved -PropertyType DWord -Force | Out-Null }
+  try { & $script -NewProfiles Allow -RegistryRoot $fRoot -StateRoot $fState 3>$null 6>$null | Out-Null } catch { $foreign = $_.Exception.Message -match 'not set by this script' }
+  Check '-NewProfiles Allow refuses a value it did not set' ($foreign -and (Get-ItemProperty $fRoot).BrowserAddPersonEnabled -eq 0 -and -not (Test-Path $fState))
+  $bad = $false
+  try { & $script -Apply -ExtensionId ($id + "`n") -DryRun -RegistryRoot $fRoot -StateRoot $fState 3>$null 6>$null | Out-Null } catch { $bad = $true }
+  Check 'an extension ID with a trailing newline is refused' $bad
   Run -Undo
   Check 'undo after the refusal removes our entry' (-not (Test-Path "$root\ExtensionInstallForcelist"))
 

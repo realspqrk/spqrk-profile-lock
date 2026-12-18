@@ -51,7 +51,7 @@ param(
   [Parameter(ParameterSetName = 'NewProfiles', Mandatory)] [ValidateSet('Allow', 'Block')] [string]$NewProfiles,
   [Parameter(ParameterSetName = 'Status')] [switch]$Status,
   [Parameter(ParameterSetName = 'Apply')]
-  [ValidatePattern('^[a-p]{32}$')] [string]$ExtensionId,
+  [ValidatePattern('(?-i)\A[a-p]{32}\z')] [string]$ExtensionId,
   [Parameter(ParameterSetName = 'Apply')] [switch]$BlockDangerousDownloads,
   [Parameter(ParameterSetName = 'Apply')] [switch]$AllowNewProfiles,
   [Parameter(ParameterSetName = 'Apply')] [switch]$KeepBraveExtras,

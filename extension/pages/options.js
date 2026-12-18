@@ -14,10 +14,10 @@ $('version').textContent = 'v' + chrome.runtime.getManifest().version;
 // first and brings this page back after the PIN), and handled when the settings are open.
 {
   const q = new URLSearchParams(location.search).get('setup');
-  if (q !== null) { sessionStorage.setItem('pendingSetup', q); history.replaceState(null, '', location.pathname); }
+  if (q !== null) { sessionStorage.setItem('pendingSetup', q); sessionStorage.removeItem('pendingSaved'); history.replaceState(null, '', location.pathname); }
 }
 let pendingSetup = sessionStorage.getItem('pendingSetup');
-function donePending() { pendingSetup = null; sessionStorage.removeItem('pendingSetup'); }
+function donePending() { pendingSetup = null; sessionStorage.removeItem('pendingSetup'); sessionStorage.removeItem('pendingSaved'); }
 
 // The worker grants settings to this page only while this port is open: closing or
 // reloading the tab ends the grant. Pings keep the worker awake while the page is open.
@@ -218,7 +218,7 @@ $('save').onclick = async () => {
   if (r.ok) {
     say('');
     $('profilePin').value = ''; $('adminPin').value = '';
-    if (pendingSetup !== null) savedWhileWaiting = true;
+    if (pendingSetup !== null) sessionStorage.setItem('pendingSaved', '1');
     await render(r.status);
     setState('ok');
     return;
@@ -307,7 +307,8 @@ async function loadSetups(state) {
 // The script's link: a profile without any PIN takes the setup at once (it is open to
 // everyone anyway); one with a PIN shows the confirmation after the PIN gate.
 let pendingShown = false;
-let savedWhileWaiting = false; // an ordinary save while the link waits: the template then asks first
+// An ordinary save while the link waits: the template then asks first (kept across reloads).
+const savedWhileWaiting = () => sessionStorage.getItem('pendingSaved') === '1';
 async function handlePending(state) {
   const name = pendingSetup;
   // The script opened this page for the setup: its outcome is in the card, so bring it into view.
@@ -326,11 +327,13 @@ async function handlePending(state) {
     return;
   }
   clearTimeout(waitTimer);
+  const saved = savedWhileWaiting(); // read before donePending() clears it
   donePending();
+  setupSay(''); // no longer waiting
   $('setupPick').value = 'm:' + name;
   syncPick();
   // Edits made while waiting are not thrown away without asking: the confirmation names them.
-  if (!state.settings.guard && !dirty && !savedWhileWaiting) { await applyPicked(); return; }
+  if (!state.settings.guard && !dirty && !saved) { await applyPicked(); return; }
   openConfirm();
   $('setupCard').scrollIntoView({ block: 'center' });
 }

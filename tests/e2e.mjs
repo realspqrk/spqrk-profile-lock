@@ -416,6 +416,11 @@ async function setupFlow() {
     execFileSync('powershell', ['-NoProfile', '-Command', `try { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('${polKey.replace(/^HKCU\\/, '')}'); if ($null -eq $k -or $null -eq $k.GetValue('profiles')) { exit 10 } else { exit 11 } } catch { exit 12 }`], { stdio: 'ignore' });
   } catch (e) { exists = e.status === 10 ? false : e.status === 11 ? true : null; }
   if (exists !== false) { console.log(`SKIP  setup script policy path: ${polKey} ${exists ? 'already holds setups' : 'could not be read'}; not touching it`); return; }
+  // The script's folder record lives elsewhere: it must be absent too.
+  const mapKey = `Software\\SPQRK\\ProfileLock\\Setup\\${id}`;
+  let mapState = null;
+  try { execFileSync('powershell', ['-NoProfile', '-Command', `try { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('${mapKey}'); if ($null -eq $k) { exit 10 } else { exit 11 } } catch { exit 12 }`], { stdio: 'ignore' }); } catch (e) { mapState = e.status; }
+  if (mapState !== 10) { console.log(`SKIP  setup script policy path: HKCU\\${mapKey} ${mapState === 11 ? 'exists' : 'could not be read'}; not touching it`); return; }
   const UDD3 = join(SCRATCH, 'udd-managed');
   const fakeUd = join(SCRATCH, 'ud-fake');
   mkdirSync(fakeUd, { recursive: true });

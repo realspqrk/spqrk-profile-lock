@@ -23,7 +23,14 @@ Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the C
 3. To reinstall: close Brave, `-Apply` again, start, configure (step 5).
 
 ## Add a Brave profile later
-New profiles are blocked (unless applied with `-AllowNewProfiles`). Elevated: `.\brave-lockdown.ps1 -NewProfiles Allow`, restart Brave, create the profile, `.\brave-lockdown.ps1 -NewProfiles Block`, restart Brave. Only that one policy changes; it refuses a block another tool set. Then set the new profile up (step 5).
+1. `.\brave-lockdown.ps1 -Status`: look at `BrowserAddPersonEnabled`.
+   - `-` (not set): new profiles are allowed on this PC; skip to 2 and leave the policy alone (no `-NewProfiles Block` afterwards).
+   - `0 (set by this script …)`: elevated `.\brave-lockdown.ps1 -NewProfiles Allow`, close Brave completely, start it.
+   - `0` without "set by this script": another tool blocks new profiles; ask whoever manages it.
+2. Create the profile in Brave (profile menu → Add). Open it and check `brave://extensions`: Profile Lock installed, enabled (it can take a minute).
+3. If you lifted the block in 1: elevated `.\brave-lockdown.ps1 -NewProfiles Block`, close Brave completely, start it, and check with `-Status` that it shows `0 (set by this script …)` again.
+4. Set up **only the new profile**: in that profile, Profile Lock icon (or the puzzle-piece menu) → Einstellungen, set it as in step 5 above, or import a one-profile setup file there (Einrichtung → "Datei importieren …"). Do not run `profile-lock-setup.ps1 -Install` with a file naming only the new profile: it would replace the stored setups of the whole PC with that one.
+5. Close and reopen Brave, then run the acceptance checks for that profile (`profile-lock-setup.md` step 7).
 
 ## Status
 `.\brave-lockdown.ps1 -Status` (no admin needed).

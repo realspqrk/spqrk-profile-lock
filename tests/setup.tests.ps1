@@ -74,7 +74,24 @@ try {
   Check 'open refuses swapped Brave folders' ($e -match "'Praxis': -Install checked Brave folder 'Profile 3', now 'Profile 4'") $e
   $out = & $script -Open -SetupFile $f -DryRun -AssumeNotElevated -RegistryRoot $root -StateRoot $state -UserDataDir "$ud\" -BraveExe 'C:\brave-test.exe' 6>$null | Out-String
   Check 'open: a trailing backslash on the data folder is dropped' ($out -match [regex]::Escape("--user-data-dir=""$ud"" --profile-directory")) $out
-  Check 'open: retry line names the exact setup names' ($out -match "-Only <setup name>.*'Katharina', 'Praxis', 'Empfang'")
+  Check 'open: a ready retry line per setup' ($out -match "-Only 'Katharina'   # Katharina" -and $out -match "-Only 'Empfang'   # Profile 4")
+  Push-Location $ud
+  try { $out = & $script -Open -SetupFile $f -DryRun -AssumeNotElevated -RegistryRoot $root -StateRoot $state -UserDataDir '.\' -BraveExe 'C:\brave-test.exe' 6>$null | Out-String } finally { Pop-Location }
+  Check 'open: a relative data folder becomes one absolute path' ($out -match [regex]::Escape("--user-data-dir=""$ud"" --profile-directory")) $out
+  # The whole installed roster must match, also for a one-profile retry.
+  $e = Err -Open -DryRun -AssumeNotElevated -SetupFile (Write-Setup ($good -replace '\{ "name": "Praxis"[^}]*\},', '' -replace '"unmanagedProfiles": \["Gerhard"\]', '"unmanagedProfiles": ["Gerhard", "Praxis"]'))
+  Check 'open refuses a file with a setup left out' ($e -match "'Praxis': stored, but not in this file") $e
+  $e = Err -Open -DryRun -AssumeNotElevated -Only Empfang -SetupFile (Write-Setup ($good -replace '"idleMin": 5', '"idleMin": 10'))
+  Check 'open -Only refuses when another setup changed' ($e -match "'Katharina': idleMin") $e
+  # Typographic apostrophes in a path survive the printed command.
+  $odd = Join-Path $tmp ('Dr O' + [char]0x2019 + 'Brien')
+  New-Item -ItemType Directory $odd -Force | Out-Null
+  Copy-Item $f (Join-Path $odd 'setup.json')
+  $out = & $script -Open -SetupFile (Join-Path $odd 'setup.json') -DryRun -AssumeNotElevated -RegistryRoot $root -StateRoot $state -UserDataDir $ud -BraveExe 'C:\brave-test.exe' 6>$null | Out-String
+  $line = ($out -split "`n" | Where-Object { $_ -match "-Only 'Katharina'" } | Select-Object -First 1).Trim()
+  $ast = [System.Management.Automation.Language.Parser]::ParseInput($line, [ref]$null, [ref]$null)
+  $arg = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $args[0].StringConstantType -eq 'SingleQuoted' }, $true) | Select-Object -First 1
+  Check 'printed commands keep typographic apostrophes' ($arg -and $arg.Value -ceq (Join-Path $odd 'setup.json')) $line
 
   # A second install with new PINs replaces the setups.
   Run -Install -SetupFile (Write-Setup ($good -replace '"2468"', '"1357"')) | Out-Null
@@ -120,6 +137,12 @@ try {
     'line break inside an entry'             = @($head + $p1 + ',"allowList":["https://lab.at/path\nbad"]}]}', "'allowList' entry 1")
     'format in other case'                   = @($head.Replace('"spqrk-profile-lock-setup"', '"SPQRK-profile-lock-setup"') + $p1 + '}]}', 'Not a Profile Lock setup file')
     'format as a list'                       = @($head.Replace('"spqrk-profile-lock-setup"', '["spqrk-profile-lock-setup"]') + $p1 + '}]}', 'Not a Profile Lock setup file')
+    'soft hyphen in a top-level name'        = @($head.Replace('"profiles":[', '"defau\u00adlts":{"adminPin":"1234","blockDownloads":true},"profiles":[') + $p1 + '}]}', 'contains characters other than letters')
+    'soft hyphen in a field name'            = @($head + $p1 + ',"lock\u00adEnabled":false}]}', 'contains characters other than letters')
+    'single-quoted JSON'                     = @($head.Replace('"comment"', "'comment'") + $p1 + '}]}', 'not valid JSON')
+    'unquoted field name'                    = @($head.Replace('"profiles":[', 'comment:"x","profiles":[') + $p1 + '}]}', 'not valid JSON')
+    'name that is only a BOM'                = @($head + '{"name":"\ufeff","braveProfile":"Katharina"}]}', 'needs a "name"')
+    'extension ID with a trailing newline'   = @($head.Replace('"' + $id + '"', '"' + $id + '\n"') + $p1 + '}]}', 'Extension ID missing or invalid')
     'name in defaults'                       = @($head.Replace('"profiles":[', '"defaults":{"name":"x"},"profiles":[') + $p1 + '}]}', "unknown field 'name' in defaults")
     'odd idle time'                          = @($head + $p1 + ',"idleMin":7}]}', "'idleMin'")
     'allow list as text'                     = @($head + $p1 + ',"allowList":"labor.example.at"}]}', "'allowList' must be a list")
@@ -144,7 +167,8 @@ try {
     'https://[::1]:8080/x', 'https://127.0.0.1/a', 'lab.example.at/path', 'https://x.at/#/a', 'https://x.at:99999/', '127.1', '999.999.999.999', 'ftp://x.at/', 'nodot', 'a b.at',
     'lab.at:8080', 'https://u:p@x.at/', 'lab.123', '0x7f.1', 'https://lab.123/reports/', "https://lab.at/path`nbad", "lab.at`tx", 'lab%2eat', 'a_b.at', 'lab.at.',
     ('lab.' + [char]0xff11 + [char]0xff12 + [char]0xff13), ([char]0xff11 + '27.0.0.1'), ('lab' + [char]0x3002 + '123'), 'lab.xn--a', 'https://[fe80::1%12]/', 'https://[fe80::1%25eth0]/b/',
-    "https://lab.at/a`tb", 'https://a_b.lab.at/x', 'xn--mller-kva.at', ('https://' + [char]0xff4c + 'ab.at/')
+    "https://lab.at/a`tb", 'https://a_b.lab.at/x', 'xn--mller-kva.at', ('https://' + [char]0xff4c + 'ab.at/'),
+    'https://[2001:db8::/64]/', 'https://[::1/64]/', ('https://' + [char]0x301 + '.at/'), ([char]0x301 + 'lab.at'), 'http://vetlab/reports/', 'https://[::1]/x', 'https://[2001:db8::1]:8443/a', 'vetlab'
   $mismatch = @()
   foreach ($e in $entries) {
     $ps = -not (Err -Install -DryRun -SetupFile (Write-Setup ($head + $p1 + ',"allowList":[' + (ConvertTo-Json $e) + ']}]}')))
@@ -173,8 +197,14 @@ try {
 
   $st = Run -Status -ExtensionId $id | Out-String
   Check 'status lists setups without hashes' ($st -match 'X\s+lock=True profilePIN=True' -and $st -notmatch '942eed')
+  Check 'install recorded the Brave folders' ([bool](Get-ItemProperty "$state\Setup\$id" -ErrorAction SilentlyContinue).targets)
   Run -Clear -ExtensionId $id | Out-Null
-  Check 'clear removes the setups and empty keys' (-not (Test-Path "$root\3rdparty"))
+  Check 'clear removes the setups, the folder record and empty keys' (-not (Test-Path "$root\3rdparty") -and -not (Test-Path "$state\Setup"))
+  # An interrupted clear (setups gone, record left) is finished by the next one.
+  New-Item "$state\Setup\$id" -Force | Out-Null
+  New-ItemProperty "$state\Setup\$id" -Name targets -PropertyType String -Value '{}' | Out-Null
+  $out = Run -Clear -ExtensionId $id | Out-String
+  Check 'clear finishes a half-done clear' (-not (Test-Path "$state\Setup")) $out
 } finally {
   if (Test-Path $base) { Remove-Item $base -Recurse -Force }
   if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }

@@ -91,6 +91,9 @@ Top level: `format` (required), `extensionId` (required unless `-ExtensionId`), 
 ## Change later
 Do not keep the plain-PIN file. For a change, build a new file: export each profile from its settings page ("Gespeicherte Einstellungen exportieren"; PINs only as hashes), put each export's `profile` object into `profiles` with a `name` and `braveProfile`, change what is needed (a new PIN as plain digits). Then steps 2–8; profiles with PINs ask for the current ones before "Ersetzen". A file without `browser` leaves the browser policies as they are. For a single change, the settings page of that profile is simpler.
 
+## Add a profile later
+See `brave-lockdown.md` → "Add a Brave profile later" (new profiles may be blocked, and only that profile is set up). For the script route, the file must name **every** Brave profile of the PC again (rebuilt from exports, see Change later): `-Install` replaces the stored setups of the whole PC.
+
 ## Scope
 The default stores the setups for the whole PC (`HKLM`). `-Scope User` stores them for the Windows user who runs the elevated shell (`HKCU`; still elevated, Windows protects `HKCU\Software\Policies`): only when that is the Brave user itself. With a separate admin account use the default (the script refuses `-Scope User` with another user's `-UserDataDir`). `-Scope User` also refuses a `browser` section, because browser policies are machine-wide. Use the same `-Scope` for every command of that setup: `-Install`, `-Open`, `-Status`, `-Clear` (the printed follow-up commands carry it).
 
