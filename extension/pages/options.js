@@ -1,4 +1,4 @@
-import { localize, send, t, fmtTime } from '../lib/i18n.js';
+import { localize, send, t, fmtTime, uiLang } from '../lib/i18n.js';
 import { pinForm } from '../lib/pinfield.js';
 import { IDLE_CHOICES as IDLE, WINDOW_CHOICES as WINDOW, readSetupFile } from '../lib/setup.js';
 
@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
 const fill = (sel, values) => sel.replaceChildren(...values.map((v) => new Option(t('minutes', [String(v)]), String(v))));
 fill($('idleMin'), IDLE);
 fill($('windowMin'), WINDOW);
-$('version').textContent = 'v' + chrome.runtime.getManifest().version;
+$('legalVersion').textContent = 'v' + chrome.runtime.getManifest().version;
 
 // "?setup=<name>": opened by scripts/profile-lock-setup.ps1. Moved out of the address at once
 // into this tab's session storage, which survives the lock page (a locked profile shows it
@@ -311,7 +311,7 @@ $('reset').onclick = async () => {
 // ---------- setup: templates from the administration, import, export ----------
 // Feedback stays in the setup card (neutral, errors red); applying acts at once, without Save.
 const setupSay = (text, error = false) => { $('setupMsg').textContent = text; $('setupMsg').className = 'msg' + (error ? '' : ' is-info'); };
-const fmtWhen = (ms) => new Date(ms).toLocaleString(chrome.i18n.getUILanguage(), { dateStyle: 'short', timeStyle: 'short' });
+const fmtWhen = (ms) => new Date(ms).toLocaleString(uiLang(), { dateStyle: 'short', timeStyle: 'short' });
 let adminNames = [];
 let fileSetups = []; // entries of the last imported file, all checked: [{ name, spec }]
 let importSeq = 0; // the newest import; an older one finishing later no longer counts

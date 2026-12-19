@@ -693,5 +693,27 @@
         "example": "praxis.json"
       }
     }
+  },
+  "legalTitle": {
+    "message": "Über Profile Lock & Rechtliches"
+  },
+  "legalLicense": {
+    "message": "Kostenlose Open-Source-Software unter der MIT-Lizenz."
+  },
+  "legalWarranty": {
+    "message": "Ohne Gewähr, so wie sie ist; die Haftung ist ausgeschlossen, soweit das Gesetz das zulässt. Profile Lock schreckt Unbefugte ab, verschlüsselt aber keine Daten."
+  },
+  "legalPrivacy": {
+    "message": "Datenschutz: Profile Lock erhebt keine personenbezogenen Daten und sendet nichts. Einstellungen und PINs (nur als Hash) bleiben in diesem Browser-Profil auf diesem Computer und werden beim Entfernen der Erweiterung gelöscht."
+  },
+  "legalSupport": {
+    "message": "Profile Lock ist kostenlos. Wenn es Ihnen hilft, freuen wir uns über einen freiwilligen Beitrag — oder probieren Sie PhraseVault, unseren Textbaustein-Verwalter."
+  },
+  "legalImprint": {
+    "message": "Impressum:"
+  },
+  "langCode": {
+    "message": "de",
+    "description": "Language of these texts (html lang, date and time format)."
   }
 }

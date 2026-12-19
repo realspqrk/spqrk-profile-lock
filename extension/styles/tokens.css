@@ -54,6 +54,8 @@
   --accent-soft-edge: var(--color-primary-200);
   --link: var(--color-primary-700);
   --outline: var(--color-primary-600);
+  --focus-ring: rgb(202 63 0 / 0.28);
+  --danger-ring: rgb(198 0 62 / 0.22);
   /* Status */
   --danger-text: var(--color-danger-600);
   --danger-fill: var(--color-danger-600);
@@ -89,6 +91,8 @@
     --accent-soft-edge: rgb(255 170 144 / 0.30);
     --link: var(--color-primary-300);
     --outline: var(--color-primary-400);
+    --focus-ring: rgb(255 117 74 / 0.38);
+    --danger-ring: rgb(255 159 164 / 0.30);
     --danger-text: var(--color-danger-300);
     --danger-soft: rgb(225 49 84 / 0.14);
     --danger-edge: rgb(255 159 164 / 0.26);

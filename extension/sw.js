@@ -311,8 +311,15 @@ async function refreshBadge() {
   }
 }
 
+// Every call shows the notification again (creating with an existing id would only update it
+// silently, e.g. on the second blocked download); clearing first keeps one entry in the history.
 function notify(id, title, message) {
-  chrome.notifications?.create(id, { type: 'basic', iconUrl: 'icons/icon-128.png', title, message, priority: 0 }, () => void chrome.runtime.lastError);
+  if (!chrome.notifications) return;
+  const opts = { type: 'basic', iconUrl: 'icons/icon-128.png', title, message, priority: 0 };
+  chrome.notifications.clear(id, () => {
+    void chrome.runtime.lastError;
+    chrome.notifications.create(id, opts, () => void chrome.runtime.lastError);
+  });
 }
 
 // ---------- inactivity ----------

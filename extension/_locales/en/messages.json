@@ -693,5 +693,27 @@
         "example": "office.json"
       }
     }
+  },
+  "legalTitle": {
+    "message": "About Profile Lock & legal"
+  },
+  "legalLicense": {
+    "message": "Free, open-source software under the MIT license."
+  },
+  "legalWarranty": {
+    "message": "Provided as is, without warranty; liability is excluded as far as the law allows. Profile Lock deters unauthorised use but does not encrypt any data."
+  },
+  "legalPrivacy": {
+    "message": "Privacy: Profile Lock collects no personal data and sends nothing. Settings and PINs (hashed only) stay in this browser profile on this computer and are deleted when the extension is removed."
+  },
+  "legalSupport": {
+    "message": "Profile Lock is free. If it helps you, a voluntary contribution is welcome — or try PhraseVault, our text expander."
+  },
+  "legalImprint": {
+    "message": "Imprint:"
+  },
+  "langCode": {
+    "message": "en",
+    "description": "Language of these texts (html lang, date and time format)."
   }
 }

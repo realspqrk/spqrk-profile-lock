@@ -10,8 +10,8 @@ const { version } = JSON.parse(readFileSync(join(root, 'extension/manifest.json'
 const out = join(root, 'dist', `profile-lock-${version}.zip`);
 mkdirSync(join(root, 'dist'), { recursive: true });
 rmSync(out, { force: true });
-// Everything in extension/ except the icon source. Windows' own bsdtar writes zip with -a
+// Everything in extension/ except the icon source, plus the LICENSE (MIT asks for it in copies). Windows' own bsdtar writes zip with -a
 // (Git Bash's GNU tar comes first on PATH and reads "D:" as a remote host).
 const tar = process.platform === 'win32' ? join(process.env.SystemRoot || 'C:/Windows', 'System32', 'tar.exe') : 'bsdtar';
-execFileSync(tar, ['-a', '-c', '-f', out, '--exclude=icons/icon.svg', '-C', join(root, 'extension'), ...readdirSync(join(root, 'extension'))], { stdio: 'inherit' });
+execFileSync(tar, ['-a', '-c', '-f', out, '--exclude=icons/icon.svg', '-C', join(root, 'extension'), ...readdirSync(join(root, 'extension')), '-C', root, 'LICENSE'], { stdio: 'inherit' });
 console.log(out);

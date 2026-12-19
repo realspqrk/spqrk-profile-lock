@@ -302,10 +302,10 @@ const SETUP_FILE = {
     { name: 'Katharina', label: 'Katharina', lockEnabled: true, profilePin: '2468', idleMin: 10, windowAllowed: true, windowMin: 15, allowList: ['Labor.Example.at', 'https://portal.example.at/befunde/'] },
   ],
 };
-async function freshBrowser(udd) {
+async function freshBrowser(udd, lang = 'de') {
   mkdirSync(join(udd, 'Default'), { recursive: true });
   writeFileSync(join(udd, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: DL, prompt_for_download: false, directory_upgrade: true } }));
-  b = await launch({ userDataDir: udd, headless, args: [`--load-extension=${EXT}`, `--disable-extensions-except=${EXT}`, '--lang=de'] });
+  b = await launch({ userDataDir: udd, headless, args: [`--load-extension=${EXT}`, `--disable-extensions-except=${EXT}`, `--lang=${lang}`] });
   const sw = await waitFor(async () => (await b.targets()).find((t) => t.type === 'service_worker' && t.url.endsWith('/sw.js')));
   id = sw ? new URL(sw.url).host : null;
   await sleep(800);
@@ -356,6 +356,10 @@ async function setupFlow() {
   check('setup: result shown in the card, not in the footer', /„Katharina \(aus praxis\.json\)“ übernommen/.test(r.msg) && !r.footer, JSON.stringify(r));
   check('setup: history names entry and file', /Zuletzt eingerichtet aus „Katharina“ in der Datei praxis\.json/.test(r.applied), r.applied);
   check('setup: the page that applied it keeps access', s.settings.open);
+  const legal = await b.eval(opt, `(()=>{const d=document.querySelector('footer.legal details');d.open=true;return {sum:d.querySelector('summary').textContent,text:d.textContent,links:[...d.querySelectorAll('a')].map(a=>a.href)}})()`);
+  await b.eval(opt, `window.scrollTo(0, document.body.scrollHeight)`);
+  await shot(opt, 'settings-legal');
+  check('legal: about, MIT, warranty, privacy, imprint and donation links on the settings page', /Rechtliches/.test(legal.sum) && /MIT-Lizenz/.test(legal.text) && /Ohne Gewähr/.test(legal.text) && /Impressum/.test(legal.text) && /v\d+\.\d+/.test(legal.text) && legal.links.some((h) => h.includes('ko-fi.com')), JSON.stringify(legal).slice(0, 300));
   // An automatic apply carries the settings' change id from when its link arrived: after any
   // save or reset (e.g. in another tab) the worker refuses it, and the page asks instead.
   const idBefore = s.changeId;
@@ -523,7 +527,23 @@ async function setupFlow() {
   }
 }
 
-try { await main(); await setupFlow(); } catch (e) { check('harness', false, e.stack); try { await b?.close(); } catch {} }
+// The UI follows the browser's language (Brave takes it from Windows unless set otherwise):
+// German for any de-*, English for en and for every language without its own texts.
+async function langFlow() {
+  for (const [lang, want, html] of [['en', 'Profile lock', 'en'], ['de-AT', 'Profilsperre', 'de'], ['fr', 'Profile lock', 'en']]) {
+    const udd = join(SCRATCH, `udd-lang-${lang}`);
+    await freshBrowser(udd, lang);
+    const o = await b.open(ext('pages/options.html'));
+    await pageReady(o);
+    const got = await b.eval(o, `({g:document.querySelector('[data-i18n=grpLock]').textContent,lang:document.documentElement.lang,legal:document.querySelector('[data-i18n=legalTitle]').textContent})`);
+    check(`language: browser ${lang} → ${want === 'Profilsperre' ? 'German' : 'English'} UI`, got.g === want && got.lang === html && got.legal.length > 5, JSON.stringify(got));
+    if (lang === 'en') await shot(o, 'settings-english');
+    await b.close();
+    rmSync(udd, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+try { await main(); await setupFlow(); await langFlow(); } catch (e) { check('harness', false, e.stack); try { await b?.close(); } catch {} }
 await sleep(1000);
 for (const d of [UDD, UDD2, join(SCRATCH, 'udd-managed'), join(SCRATCH, 'ud-fake')]) rmSync(d, { recursive: true, force: true, maxRetries: 5 }); // throwaway profiles; shots stay
 server.close();

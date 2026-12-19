@@ -19,7 +19,7 @@
 
 <main class="settings" id="settings" hidden>
   <span class="brand"><img src="../icons/icon-32.png" alt=""><span data-i18n="brand"></span></span>
-  <h1 class="settings-title" data-i18n="setTitle" style="margin-top: var(--space-3)"></h1>
+  <h1 class="settings-title" data-i18n="setTitle" style="margin-top: var(--space-4)"></h1>
   <p class="settings-sub" id="setSub"></p>
   <p class="settings-grant" id="grant" hidden></p>
 
@@ -99,7 +99,21 @@
     <button type="button" class="btn btn-primary" id="save" data-i18n="save"></button>
     <p id="msg" class="msg" role="alert"></p>
   </div>
-  <div class="settings-foot"><span data-i18n="footPrivacy"></span><span id="version"></span></div>
 </main>
+<!-- Shown with the PIN gate too: who made it, the license, no warranty, privacy, imprint. -->
+<footer class="legal">
+  <details>
+    <summary><span data-i18n="legalTitle"></span> · <span id="legalVersion"></span></summary>
+    <p><span data-i18n="footPrivacy"></span> <span data-i18n="legalLicense"></span></p>
+    <p data-i18n="legalWarranty"></p>
+    <p data-i18n="legalPrivacy"></p>
+    <p><span data-i18n="legalSupport"></span><br>
+      <a href="https://github.com/sponsors/realspqrk" target="_blank" rel="noopener noreferrer">GitHub Sponsors</a> ·
+      <a href="https://ko-fi.com/spqrk" target="_blank" rel="noopener noreferrer">Ko-fi</a> ·
+      <a href="https://paypal.me/realSPQRK" target="_blank" rel="noopener noreferrer">PayPal</a> ·
+      <a href="https://phrasevault.app" target="_blank" rel="noopener noreferrer">PhraseVault</a></p>
+    <p class="legal-imprint"><span data-i18n="legalImprint"></span> SPQRK IT-Dienstleistungen · Gerhard Petermeir, BA MSc · Haag 8, 8344 Bad Gleichenberg, Österreich · <a href="mailto:office@spqrk.at">office@spqrk.at</a> · UID ATU69739438</p>
+  </details>
+</footer>
 <script type="module" src="options.js"></script>
 </body></html>
