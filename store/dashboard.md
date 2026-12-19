@@ -34,8 +34,8 @@ copy the texts, drag the files from `store/assets/`.
 | Field | Value |
 |---|---|
 | Official URL | leave empty (it needs Search Console verification of spqrk.at; only adds a "verified" line) |
-| Homepage URL (optional) | `https://www.spqrk.at/profile-lock`, only once the one-pager is live |
-| Support URL (optional) | `https://www.spqrk.at/profile-lock#support`, same; otherwise leave empty (the contact email comes from the account) |
+| Homepage URL (optional) | `https://www.spqrk.at/profile-lock` (live since 2026-12-19) |
+| Support URL (optional) | `https://www.spqrk.at/profile-lock#support` (live) |
 | Mature content | No |
 
 ## Privacy
@@ -47,7 +47,7 @@ copy the texts, drag the files from `store/assets/`.
 | Remote code | **No, I am not using remote code** |
 | Data usage, what is handled | tick **Web history** (tab addresses and download sources, read on the device only) and **Authentication information** (the PIN, stored as a salted hash). Leave all others unticked. |
 | Certifications | tick all three: not sold to third parties; not used for unrelated purposes; not used for creditworthiness or lending |
-| Privacy policy URL | `https://www.spqrk.at/profile-lock/privacy` (live once the subpage is deployed) |
+| Privacy policy URL | `https://www.spqrk.at/profile-lock/privacy` (live; matches `store/privacy.md` word for word. If that file changes, the page must change too) |
 
 Why tick anything when nothing leaves the device: Google's user-data FAQ says handling must be
 disclosed "even when data is processed or stored locally". Ticking the two honest boxes matches the
