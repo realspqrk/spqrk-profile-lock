@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Profile Lock store art</title>
+<!-- Source for the Chrome Web Store tiles. Render: node scripts/store-art.mjs -->
+<style>
+  :root { --o: #ca3f00; --o7: #a93300; --o9: #631a00; --ink: #182029; --mute: #4f5f72; --bg: #f2f5fa; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .art { display: none; position: relative; overflow: hidden; }
+  body[data-v="promo"] #promo, body[data-v="marquee"] #marquee, body[data-v="popup"] #popup { display: flex; }
+  .warm { background: radial-gradient(120% 140% at 0% 0%, #eb4d08 0%, var(--o) 45%, var(--o9) 100%); color: #fff; }
+  .warm::after { content: ''; position: absolute; inset: 0; background:
+    radial-gradient(circle at 100% 100%, rgb(255 255 255 / 0.10) 0 22%, transparent 22.2%),
+    radial-gradient(circle at 100% 100%, rgb(255 255 255 / 0.06) 0 36%, transparent 36.2%); }
+  .lock { background: #fff; border-radius: 22%; display: grid; place-items: center; box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); flex: none; }
+  .lock svg { width: 70%; height: 70%; }
+  h1 { font-weight: 650; letter-spacing: -0.01em; }
+  .tag { opacity: 0.92; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { border: 1px solid rgb(255 255 255 / 0.45); border-radius: 999px; padding: 3px 12px; font-size: 14px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  #promo { width: 440px; height: 280px; padding: 34px; flex-direction: column; justify-content: center; gap: 16px; }
+  #promo .lock { width: 64px; height: 64px; }
+  #promo h1 { font-size: 34px; }
+  #promo .tag { font-size: 17px; line-height: 1.35; max-width: 340px; }
+  #marquee { width: 1400px; height: 560px; padding: 0 110px; align-items: center; gap: 64px; }
+  #marquee .lock { width: 200px; height: 200px; }
+  #marquee h1 { font-size: 76px; margin-bottom: 14px; }
+  #marquee .tag { font-size: 30px; line-height: 1.35; max-width: 820px; margin-bottom: 28px; }
+  #marquee .chip { font-size: 20px; padding: 6px 18px; }
+  #popup { width: 1280px; height: 800px; background: var(--bg); color: var(--ink); align-items: center; justify-content: center; gap: 96px; padding: 0 96px; }
+  #popup .text { max-width: 460px; }
+  #popup .kicker { display: flex; align-items: center; gap: 10px; color: var(--mute); font-size: 15px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 18px; }
+  #popup .kicker svg { width: 22px; height: 22px; }
+  #popup h1 { font-size: 40px; line-height: 1.2; margin-bottom: 18px; }
+  #popup p { font-size: 19px; line-height: 1.5; color: var(--mute); font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+  #popup .shot { width: 480px; border-radius: 14px; box-shadow: 0 0 0 1px rgb(24 32 41 / 0.08), 0 30px 70px -16px rgb(16 24 40 / 0.35); }
+</style></head>
+<body>
+<template id="icon"><svg viewBox="0 0 128 128"><path d="M44 58V44a20 20 0 0 1 40 0v14" fill="none" stroke="#ca3f00" stroke-width="11" stroke-linecap="round"/><rect x="30" y="56" width="68" height="50" rx="10" fill="#ca3f00"/><circle cx="64" cy="76" r="7" fill="#fff"/><rect x="60.5" y="78" width="7" height="14" rx="3.5" fill="#fff"/></svg></template>
+
+<section class="art warm" id="promo">
+  <div class="lock" data-icon></div>
+  <div><h1>Profile Lock</h1><p class="tag">PIN lock and download guard for browser profiles on shared PCs</p></div>
+</section>
+
+<section class="art warm" id="marquee">
+  <div class="lock" data-icon></div>
+  <div>
+    <h1>Profile Lock</h1>
+    <p class="tag">A PIN for every browser profile on a shared Windows login, plus a download block with a temporary window.</p>
+    <div class="chips"><span class="chip">Brave &amp; Chrome</span><span class="chip">Nothing leaves the PC</span><span class="chip">Deutsch · English</span><span class="chip">Free · MIT</span></div>
+  </div>
+</section>
+
+<section class="art" id="popup">
+  <div class="text">
+    <div class="kicker"><img src="../../../extension/icons/icon.svg" alt="" width="22" height="22"> Profile Lock</div>
+    <h1>Sperren und Downloads freigeben, direkt aus der Symbolleiste</h1>
+    <p>Mit der PIN für einige Minuten freigeben, die Freigabe endet von selbst. Das Profil lässt sich mit einem Klick sperren (Alt+Umschalt+L).</p>
+  </div>
+  <img class="shot" src="popup.png" alt="">
+</section>
+<script>
+  document.body.dataset.v = location.hash.slice(1) || 'promo';
+  const ic = document.getElementById('icon').innerHTML;
+  for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = ic;
+</script>
+</body></html>

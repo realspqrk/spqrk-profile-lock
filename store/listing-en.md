@@ -12,7 +12,7 @@ Features
 - Locks after every start, when the profile has not been used for 1–60 min, when Windows locks, and when its last window closes.
 - Cancels downloads in the profile. Viewing and printing PDFs still works.
 - Temporary download window (5–60 min) with the PIN; ends on its own, on lock and on restart.
-- Exceptions: downloads from chosen sites (e.g. a lab portal) stay allowed.
+- Exceptions: downloads from chosen sites (e.g. a lab portal) stay allowed while the profile is unlocked.
 - Admin PIN (optional) protects settings, so the profile PIN alone cannot loosen the download block.
 - After 5 wrong PINs, waiting starts at 30 seconds and doubles, up to 15 minutes.
 - German and English, light and dark. PIN: 4–12 digits. Optional name on the lock screen.
@@ -30,7 +30,7 @@ Bookmarks and address-bar suggestions stay visible while locked. Brave's new tab
 Toolbar popups of other extensions (such as a password manager) are not covered. Give them their own PIN.
 
 Privacy
-Nothing leaves the device. Nothing is collected or sent. No servers, no analytics, no third-party code. PINs are stored only as a hash (PBKDF2-SHA256) in this browser profile.
+Nothing leaves the device: no servers, no analytics, no third-party code. Tab addresses and download sources are read only on this device, to show the lock screen and apply the download rules. PINs are stored only as a hash (PBKDF2-SHA256) in this browser profile. Privacy policy: https://www.spqrk.at/profile-lock/privacy
 
 Category suggestion: Privacy & Security
 

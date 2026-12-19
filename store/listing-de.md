@@ -12,7 +12,7 @@ Funktionen
 - Sperrt nach jedem Start, wenn das Profil 1–60 Minuten nicht benutzt wird, mit der Windows-Sperre und wenn das letzte Fenster schließt.
 - Downloads in diesem Profil abbrechen. PDFs ansehen und drucken bleibt möglich.
 - Download-Zeitfenster (5–60 Min.) mit der PIN; endet von selbst, beim Sperren und beim Neustart.
-- Ausnahmen: Downloads von festgelegten Seiten (z. B. Laborportal) bleiben erlaubt.
+- Ausnahmen: Downloads von festgelegten Seiten (z. B. Laborportal) bleiben erlaubt, solange das Profil entsperrt ist.
 - Admin-PIN (optional) schützt die Einstellungen. Mit Admin-PIN lässt sich die Download-Sperre mit der Profil-PIN nicht lockern.
 - Nach 5 falschen PINs Wartezeit ab 30 Sekunden, verdoppelt bis 15 Minuten.
 - Deutsch und Englisch, hell und dunkel. PIN: 4–12 Ziffern. Optionaler Name auf dem Sperrbildschirm.
@@ -30,7 +30,7 @@ Lesezeichenleiste und Adressvorschläge bleiben sichtbar. In Brave kann die neue
 Pop-ups anderer Erweiterungen (etwa ein Passwort-Manager) sind nicht abgedeckt; dafür eine eigene PIN setzen.
 
 Datenschutz
-Nichts verlässt das Gerät. Keine Erhebung, kein Versand. Keine Server, keine Statistik, kein Fremdcode. PINs nur als Hash (PBKDF2-SHA256) hier im Browser-Profil.
+Nichts verlässt das Gerät: keine Server, keine Statistik, kein Fremdcode. Tab-Adressen und Download-Quellen werden nur auf diesem Gerät gelesen, für den Sperrbildschirm und die Download-Regeln. PINs nur als Hash (PBKDF2-SHA256) hier im Browser-Profil. Datenschutzerklärung: https://www.spqrk.at/profile-lock/privacy
 
 Category suggestion: Privacy & Security (Datenschutz und Sicherheit)
 

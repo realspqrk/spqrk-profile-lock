@@ -53,8 +53,8 @@ async function download(name) {
   await b.send('Target.closeTarget', { targetId: tab }).catch(() => {});
   return dlFiles().some((f) => f.startsWith(name));
 }
-async function shot(tid, name, { dark = false, width = 1280, height = 800 } = {}) {
-  writeFileSync(join(SHOTS, `${name}-${dark ? 'dark' : 'light'}.png`), await b.screenshot(tid, { width, height, colorScheme: dark ? 'dark' : 'light' }));
+async function shot(tid, name, { dark = false, width = 1280, height = 800, scale = 1 } = {}) {
+  writeFileSync(join(SHOTS, `${name}-${dark ? 'dark' : 'light'}.png`), await b.screenshot(tid, { width, height, scale, colorScheme: dark ? 'dark' : 'light' }));
 }
 
 async function start(extraArgs = []) {
@@ -113,6 +113,9 @@ async function main() {
   check('download window opens for 10 min', s.downloads.openUntil > Date.now() + 9 * 60e3);
   await shot(pop, 'popup-window-open', { width: 320, height: 420 });
   await shot(pop, 'popup-window-open', { width: 320, height: 420, dark: true });
+  // Sharp, unfocused, cropped to its content: the store screenshot (scripts/store-art.mjs).
+  const popH = await b.eval(pop, `(document.activeElement.blur(), Math.ceil(document.body.getBoundingClientRect().height))`);
+  await shot(pop, 'store-popup', { width: 320, height: popH, scale: 2 });
   check('window open: download is saved', await download('file-window'));
   await b.eval(pop, `document.getElementById('dlClose').click()`);
   await sleep(500);
@@ -125,6 +128,10 @@ async function main() {
   await b.eval(optId, `document.getElementById('allowCard').scrollIntoView({ block: 'center' })`);
   await shot(optId, 'settings-allowlist');
   await shot(optId, 'settings-allowlist', { dark: true });
+  // Store screenshot with realistic entries: shown only (no input event, nothing saved), then put back.
+  await b.eval(optId, `(()=>{const a=document.getElementById('allowList');a.dataset.keep=a.value;a.value='labor.example.at\\nhttps://portal.example.at/befunde/\\nbank.example.at';})()`);
+  await shot(optId, 'store-allowlist');
+  await b.eval(optId, `(()=>{const a=document.getElementById('allowList');a.value=a.dataset.keep;delete a.dataset.keep;})()`);
   check('allow list: listed URL downloads while blocked', await download('fileok-1'));
   check('allow list: other URLs still blocked', !(await download('file-unlisted')));
   check('allow list: a fragment rule is refused, not widened', /Zeile 1/.test(await setAllow(`${SITE}/#/fileok`)));

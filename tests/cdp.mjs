@@ -65,11 +65,11 @@ export async function launch({ userDataDir, args = [], headless = false }) {
         return r.result.value;
       } finally { await b.detach(s); }
     },
-    async screenshot(targetId, { width, height, transparent = false, colorScheme } = {}) {
+    async screenshot(targetId, { width, height, transparent = false, colorScheme, scale = 1 } = {}) {
       const s = await b.attach(targetId);
       try {
         if (colorScheme) await b.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: colorScheme }] }, s);
-        if (width) await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, s);
+        if (width) await b.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false }, s);
         if (transparent) await b.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } }, s);
         if (colorScheme || width) await sleep(300);
         const { data } = await b.send('Page.captureScreenshot', { format: 'png' }, s);
