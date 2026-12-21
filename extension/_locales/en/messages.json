@@ -135,7 +135,7 @@
     "message": "Lock when the profile is not in use"
   },
   "cardIdleDesc": {
-    "message": "Counts the time this profile is not in use, even while other work goes on at the computer. Also locks when the computer's screen locks and when the profile's last window closes."
+    "message": "Counts the time this profile is not in use, even while other work goes on at the computer. “Never” turns off only this timer: the screen lock, the profile's last window closing, a browser restart and Alt+Shift+L still lock it."
   },
   "hours": {
     "message": "$H$ h",
@@ -304,7 +304,7 @@
     "message": "The admin PIN must have 4 to 12 digits."
   },
   "notifyBlockedBodyWindow": {
-    "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the profile PIN, choose “Allow downloads” and download the file again."
+    "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the profile PIN, choose “Allow downloads for … min” and download the file again."
   },
   "notifyWindowLockedBody": {
     "message": "Downloads were blocked again when the profile locked."
@@ -313,7 +313,7 @@
     "message": "A download could not be stopped for certain. Please check the downloads folder."
   },
   "notifyBlockedBodyWindowAdmin": {
-    "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the admin PIN, choose “Allow downloads” and download the file again."
+    "message": "The file was not saved. To allow it, open Profile Lock in the toolbar, enter the admin PIN, choose “Allow downloads for … min” and download the file again."
   },
   "popDlBlockedAgain": {
     "message": "Downloads are blocked again."

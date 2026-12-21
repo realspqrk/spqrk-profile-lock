@@ -10,7 +10,7 @@ Use when setting up Profile Lock with Brave on a shared Windows PC from one setu
 ## On site (checklist)
 - [ ] Brave installed **per machine** (`C:\Program Files\BraveSoftware\…`), not per user.
 - [ ] You know the **Windows user who uses Brave** (the shared practice account) and how you get an elevated PowerShell:
-  - *Same account is an admin* (usual with Windows-Powersetup): "Als Administrator ausführen" from that account. Brave's data folder is found by itself.
+  - *Same account is an admin* (usual when the shared practice account is a local administrator): "Als Administrator ausführen" from that account. Brave's data folder is found by itself.
   - *Elevation asks for a different admin account*: the elevated shell runs as that account, so pass the practice user's Brave folder to `-Install`: `-UserDataDir 'C:\Users\<practice user>\AppData\Local\BraveSoftware\Brave-Browser\User Data'` (check the path in the practice user's Explorer). `-Open` then runs in the practice user's own normal PowerShell *without* `-UserDataDir`.
 - [ ] Every Brave profile exists and has its final name (profile menu, top right). Each one either gets a setup or goes under `unmanagedProfiles`.
 - [ ] `scripts/` copied to the PC (`profile-lock-setup.ps1`, `brave-lockdown.ps1`). If PowerShell refuses to run them: `powershell -ExecutionPolicy Bypass -File .\profile-lock-setup.ps1 …` (or `Unblock-File .\*.ps1`).
@@ -19,6 +19,7 @@ Use when setting up Profile Lock with Brave on a shared Windows PC from one setu
 1. **Write the setup file** (start from `scripts/setup.example.json`, which already has the store ID; reference below). Save it as UTF-8 (UTF-16 from PowerShell's `Out-File` works too, in the script and in the settings page). It holds plain PINs: keep it on this PC only, outside shared or synced folders.
 2. **Check** (elevated PowerShell, writes nothing):
    `.\profile-lock-setup.ps1 -Install -SetupFile .\praxis.json -DryRun`
+   (Elevated as a different admin account: add the `-UserDataDir …` from the checklist here and in step 3.)
    The script stops on the first problem and names it (field, profile, entry number; never a PIN). The plan shows the Windows user and Brave data folder (must be the practice user's), one row per setup with its Brave profile folder, lock, whether each PIN is set, downloads, exceptions, and the profiles without a setup from this file. Fix the file until the plan is right.
    - *A profile is missing and new profiles are blocked* (an earlier run): `.\brave-lockdown.ps1 -NewProfiles Allow` (elevated; changes only that one policy), restart Brave, create the profile, `.\brave-lockdown.ps1 -NewProfiles Block`, check again. If it refuses, another tool set the block: ask whoever manages it.
 3. **Close Brave completely** (all windows, tray icon), then **install** (elevated):
@@ -31,7 +32,7 @@ Use when setting up Profile Lock with Brave on a shared Windows PC from one setu
 5. **Open the profiles** (the practice user's normal PowerShell, *not* elevated):
    `.\profile-lock-setup.ps1 -Open -SetupFile .\praxis.json`
    Each profile gets a Profile Lock settings tab (in its existing window if that profile is already open). "Not ready" profiles (extension not installed there yet) are opened plainly so Brave installs it; wait a minute, then run the printed `-Only` command.
-6. **In each settings tab** (check the Brave profile menu: is it the right profile?). The page scrolls to the Einrichtung card:
+6. (Button names below are the German UI; English: Setup, Import file …, Apply …, Replace.) **In each settings tab** (check the Brave profile menu: is it the right profile?). The page scrolls to the Einrichtung card:
    - Profile without any PIN yet: the setup applies at once; the card shows "„<name> (Vorlage der Verwaltung)“ übernommen". Exceptions: if settings were saved or reset for that profile while the page waited (in this or another tab), or the setup arrived only after the 60 seconds (e.g. the PC slept), it shows the current settings and asks first, with the reason → **Ersetzen** if the file's setup should win. If the settings change again before you click, it asks again. Unsaved input in that tab is never overwritten by this; the confirmation then says the form is not the saved state.
    - If the page suddenly asks for a PIN while waiting (someone set an admin PIN meanwhile): enter it; the setup continues after that with the confirmation.
    - Profile that already has PINs: if it is locked, first the **current profile PIN** (lock page); then the settings ask for the **current admin PIN** (or the current profile PIN if it has no admin PIN); then the card shows the confirmation → **Ersetzen**. The new PINs from the file apply after that.
@@ -77,7 +78,7 @@ Fallback without the policy (or for a single profile): settings page → Verwalt
 | `label` | Name on the lock screen (≤ 40 chars) | "" |
 | `lockEnabled` | PIN lock on (needs `profilePin`) | false |
 | `profilePin` | 4–12 digits 0–9 (as text: `"2468"`), or an exported PIN record | none |
-| `idleMin` | Lock after 1, 2, 5, 10, 15, 30, 60, 120, 240 or 480 min unused, or `0` for never (no idle lock; screen lock, last window closed and browser restart still lock) | 5 |
+| `idleMin` | Lock after 1, 2, 5, 10, 15, 30, 60, 120, 240 or 480 min unused, or `0` for never (no idle lock; screen lock, last window closed, browser restart, the toolbar button and Alt+Shift+L still lock) | 5 |
 | `adminPin` | 4–12 digits; guards the settings | none |
 | `blockDownloads` | Cancel downloads (needs `adminPin` or `profilePin`) | false |
 | `windowAllowed` / `windowMin` | Temporary download window, opened with the profile PIN; **without a profile PIN, with the admin PIN** (so whoever opens it needs the admin PIN: decide whether that is wanted). 5, 10, 15, 30 or 60 min | false / 10 |

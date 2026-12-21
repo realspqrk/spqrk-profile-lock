@@ -10,7 +10,7 @@ Prereqs: Brave installed per machine; Profile Lock's Chrome Web Store ID `kegbnh
 3. `.\brave-lockdown.ps1 -Apply -ExtensionId <ID> [-BlockDangerousDownloads] [-AllowNewProfiles] [-KeepBraveExtras]`
    Default also switches off the Brave extras a practice PC does not need: Leo AI (+ local AI), Rewards, Wallet, VPN, News, Talk, Playlist, email aliases, Wayback prompts, Web Discovery, P3A and stats ping. Shields, Sync, Speedreader stay. These apply machine-wide, to every profile, including the owner's.
 4. Start Brave. Verify: `brave://policy` lists the values (status OK); `brave://extensions` shows Profile Lock "installed by your administrator", no Remove.
-5. In **every** profile: toolbar icon → Einstellungen (faster for a whole PC: `profile-lock-setup.md`, one setup file for all profiles). Set per profile:
+5. In **every** profile (labels below are the German UI; English: Settings, Profile PIN, Admin PIN, Always allow downloads from): toolbar icon → Einstellungen (faster for a whole PC: `profile-lock-setup.md`, one setup file for all profiles). Set per profile:
    - Owner profile (sensitive): Profil-PIN (owner), lock on, name, idle 5 min; downloads blocked + temporary window allowed (10 min); Admin-PIN (admin's).
    - Other profiles: Admin-PIN; downloads blocked; window off unless wanted; lock optional with the person's own PIN.
    - Where files must always come through (lab portal, practice software web portal): add the site under "Downloads immer erlauben von", one per line. A host covers its subdomains; prefer a URL prefix (`https://portal.example.at/befunde/`) when the site also serves other content.

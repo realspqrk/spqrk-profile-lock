@@ -11,7 +11,7 @@ Profile Lock puts a PIN in front of the profiles you choose and can block downlo
 
 Features
 - Profile PIN: every tab shows the lock screen until the PIN is entered (web pages, internal pages, local files, other extension pages).
-- Locks after every browser start, when the screen locks, when the profile's last window closes, and after an idle time you choose: 1 min to 8 hours, or never. "Never" only turns off the idle timer; the other triggers stay.
+- Locks after every browser start, when the screen locks, when the profile's last window closes, and after an idle time you choose: 1, 2, 5, 10, 15 or 30 min, 1, 2, 4 or 8 h, or never. "Never" only turns off the idle timer; the other triggers stay.
 - Lock at once from the toolbar or with Alt+Shift+L.
 - Cancels downloads in the profile. Viewing and printing PDFs still works.
 - Temporary download window (5–60 min) with the PIN; ends on its own, on lock and on restart.
@@ -23,12 +23,12 @@ Features
 - Chrome and Brave (Chromium 120+) on Windows, macOS and Linux.
 
 Setup
-1. Install the extension and set a profile PIN for each browser profile.
-2. Turn the download block on and, if needed, set an admin PIN.
+1. Install the extension in each browser profile that needs it (it does not carry over to other profiles; the icon may sit in the puzzle-piece menu until you pin it). Open Settings, set a profile PIN and turn the lock on.
+2. Turn the download block on. It needs a PIN: the profile PIN, or an admin PIN when the profile PIN alone must not open the settings.
 3. To prevent removal, have an admin install the extension by policy (ExtensionInstallForcelist). Guide and a Windows deployment kit: https://github.com/realspqrk/spqrk-profile-lock
 
 Limits
-For full protection an admin installs it via policy; otherwise it can be removed. With the policy, removal needs an admin who changes the policy.
+To stop people removing it, an admin installs it by policy; otherwise it can be removed. With the policy, removal needs an admin who changes the policy.
 A deterrent for normal users, not encryption. The profile folder stays readable by the shared computer account.
 The screen-lock trigger works where the system reports a locked screen (Windows, macOS, ChromeOS; on Linux it depends on the desktop).
 Bookmarks and address-bar suggestions stay visible while locked. Brave's new tab page can flash briefly at startup.

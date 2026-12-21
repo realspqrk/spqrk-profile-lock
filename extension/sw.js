@@ -24,7 +24,7 @@
 //
 // Inactivity: machine idle (chrome.idle), the OS screen lock, and time since this
 // profile last had focus (another profile in use counts as inactivity here). Idle time
-// "never" (0) keeps only the screen lock; past 4 h an alarm waits the rest (lib/idle.js).
+// "never" (0) turns off only the idle timer (screen lock, last window, restart still lock); past 4 h an alarm waits the rest (lib/idle.js).
 //
 // Every state change runs through one queue, so a lock can never be overtaken by a slower
 // unlock that started earlier.
@@ -173,10 +173,14 @@ async function sweepIfLocked() {
   await Promise.allSettled(tabs.filter((tab) => !isLockPage(tab.url)).map((tab) => coverTab(tab, { withCover: true })));
 }
 
-/** Ends every temporary grant; covers all tabs if the profile lock is on. */
-function lockNow() {
+/**
+ * Ends every temporary grant; covers all tabs if the profile lock is on. `onlyIf` is checked
+ * inside the queue, against the settings the lock will run on (a save may have come first).
+ */
+function lockNow(onlyIf) {
   return serial(async () => {
     const cfg = await getCfg();
+    if (onlyIf && !(await onlyIf(cfg))) return;
     const sess = await getSess();
     const hadWindow = sess.dlUntil > Date.now();
     revokeSettings();
@@ -355,8 +359,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'focus-check') return checkInactivity();
   // Still idle since chrome.idle reported it (an "active" in between cleared this alarm).
   if (alarm.name === 'idle-long') {
-    if ((await getCfg()).lock.idleMin > IDLE_API_MAX_MIN && (await chrome.idle.queryState(IDLE_API_MAX_MIN * 60)) !== 'active') await lockNow();
-    return;
+    return lockNow(async (cfg) => cfg.lock.idleMin > IDLE_API_MAX_MIN && (await chrome.idle.queryState(IDLE_API_MAX_MIN * 60)) !== 'active');
   }
   if (alarm.name !== 'dl-tick') return;
   await serial(async () => {

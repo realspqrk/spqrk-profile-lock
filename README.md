@@ -28,7 +28,7 @@ A Manifest V3 extension for Chrome and Brave on Windows, macOS and Linux. It loc
 
 One computer, one login, several people: the till at a shop, the front desk of a shared doctor's office. Most of the work lives in the browser, and a separate OS account for each person would mean logging out and in all day. So each person gets a Chrome or Brave profile instead. But any profile is one click away for everyone at that computer: mail, banking, the practice software. Someone opens the wrong one by accident, or on purpose: an employee looks around in the owner's profile.
 
-**Profile Lock** puts a PIN in front of the profiles you choose. A locked profile shows a lock page in every tab and never downloads. It locks after every browser start, when the screen locks, when the profile's last window closes and after an idle time you choose. It can also cancel downloads, except from allow-listed sites or during a short window that a PIN opens.
+**Profile Lock** puts a PIN in front of the profiles you choose. A locked profile shows a lock page in every tab and does not save downloads. It locks after every browser start, when the screen locks, when the profile's last window closes and after an idle time you choose. While unlocked, it can also cancel downloads, except from allow-listed sites or during a short window that a PIN opens.
 
 It started at a veterinary practice where the doctors share one Windows login.
 
@@ -55,7 +55,7 @@ It started at a veterinary practice where the doctors share one Windows login.
 ## Install
 
 1. **Install** Profile Lock from the [Chrome Web Store][cws] in every profile that needs it. Brave installs from the store too. Needs Chromium 120 or newer, which any current Chrome or Brave is.
-2. **Set it up per profile:** Profile Lock icon → Settings. Set a profile PIN, turn the lock on, choose the idle time. Optional: an admin PIN for the settings, the download block, an allow list, a download window.
+2. **Set it up per profile:** install it in each profile that needs it (it does not carry over), then puzzle-piece menu → Profile Lock (pin the icon) → Settings. Set a profile PIN, turn the lock on, choose the idle time. Optional: an admin PIN for the settings, the download block, an allow list, a download window.
 3. **Several profiles at once:** write one setup file (start from [`scripts/setup.example.json`](scripts/setup.example.json); fields in the [setup playbook](playbooks/profile-lock-setup.md#setup-file)), then in each profile: Settings → Setup → "Import file …" → choose that profile's setup → "Apply …" → "Replace". Delete the file afterwards: it holds the plain PINs.
 4. **On a shared computer, force-install it by policy** (next section). Without the policy, anyone can remove the extension with a right-click on its icon.
 
@@ -118,7 +118,7 @@ The fast route: copy the repo to the computer, start your local coding agent (Cl
    Defaults: downloads blocked, no allow list.
    Katharina: lock on, profile PIN <digits>, 5 min, downloads only from
    labor.example.at and https://portal.example.at/befunde/, download window 10 min.
-   Praxis and Empfang (Brave profile "Rezeption"): no lock, no profile PIN,
+   Praxis (Brave profile "Praxis") and Empfang (Brave profile "Rezeption"): no lock, no profile PIN,
    downloads blocked, no allow list, no download window.
    Gerhard's profile stays unmanaged.
    ```

@@ -135,7 +135,7 @@
     "message": "Sperren, wenn das Profil nicht benutzt wird"
   },
   "cardIdleDesc": {
-    "message": "Zählt die Zeit, in der dieses Profil nicht benutzt wird, auch wenn am Computer weitergearbeitet wird. Sperrt außerdem mit der Bildschirmsperre des Computers und wenn das letzte Fenster des Profils geschlossen wird."
+    "message": "Zählt die Zeit, in der dieses Profil nicht benutzt wird, auch wenn am Computer weitergearbeitet wird. „Nie“ schaltet nur diese Zeit ab: Bildschirmsperre, das Schließen des letzten Fensters, ein Browser-Neustart und Alt+Umschalt+L sperren weiterhin."
   },
   "hours": {
     "message": "$H$ h",
@@ -256,7 +256,7 @@
     "message": "Freigegeben. Die Datei jetzt erneut herunterladen."
   },
   "popNoWindow": {
-    "message": "Downloads sind in diesem Profil gesperrt. Die Praxisverwaltung kann das ändern."
+    "message": "Downloads sind in diesem Profil gesperrt. Die Verwaltung kann das ändern."
   },
   "setSubNamed": {
     "message": "Anzeigename „$NAME$“. Gilt nur für dieses Browser-Profil: vor dem Speichern im Profilmenü prüfen, ob es das richtige ist.",
@@ -304,7 +304,7 @@
     "message": "Die Admin-PIN muss aus 4 bis 12 Ziffern bestehen."
   },
   "notifyBlockedBodyWindow": {
-    "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, die Profil-PIN eingeben, „Downloads erlauben“ wählen und die Datei erneut herunterladen."
+    "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, die Profil-PIN eingeben, „Downloads … min erlauben“ wählen und die Datei erneut herunterladen."
   },
   "notifyWindowLockedBody": {
     "message": "Downloads wurden beim Sperren des Profils wieder gesperrt."
@@ -313,7 +313,7 @@
     "message": "Ein Download ließ sich nicht sicher stoppen. Bitte den Download-Ordner prüfen."
   },
   "notifyBlockedBodyWindowAdmin": {
-    "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, die Admin-PIN eingeben, „Downloads erlauben“ wählen und die Datei erneut herunterladen."
+    "message": "Die Datei wurde nicht gespeichert. Zum Freigeben Profile Lock in der Symbolleiste öffnen, die Admin-PIN eingeben, „Downloads … min erlauben“ wählen und die Datei erneut herunterladen."
   },
   "popDlBlockedAgain": {
     "message": "Downloads sind wieder gesperrt."
@@ -712,7 +712,7 @@
     "message": "Kostenlose Open-Source-Software unter der MIT-Lizenz."
   },
   "legalSource": {
-    "message": "Quellcode, Fehlermeldungen und Versionen:"
+    "message": "Quellcode, Problemberichte und Versionen:"
   },
   "legalWarranty": {
     "message": "Ohne Gewähr, so wie sie ist; die Haftung ist ausgeschlossen, soweit das Gesetz das zulässt. Profile Lock schreckt Unbefugte ab, verschlüsselt aber keine Daten."
@@ -721,7 +721,7 @@
     "message": "Datenschutz: Profile Lock erhebt keine personenbezogenen Daten und sendet nichts. Einstellungen und PINs (nur als Hash) bleiben in diesem Browser-Profil auf diesem Computer und werden beim Entfernen der Erweiterung gelöscht."
   },
   "legalSupport": {
-    "message": "Profile Lock ist kostenlos. Wenn es Ihnen hilft, freuen wir uns über einen freiwilligen Beitrag — oder probieren Sie PhraseVault, unseren Textbaustein-Verwalter."
+    "message": "Profile Lock ist kostenlos. Wenn es Ihnen hilft, freuen wir uns über einen freiwilligen Beitrag — oder probieren Sie PhraseVault, unser Textbaustein-Programm."
   },
   "legalImprint": {
     "message": "Impressum:"
