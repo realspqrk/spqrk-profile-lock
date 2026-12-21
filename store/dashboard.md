@@ -23,8 +23,8 @@ copy the texts, drag the files from `store/assets/`.
 | Field | File |
 |---|---|
 | Store icon 128×128 | `store/assets/store-icon-128.png` (96 px artwork with 16 px transparent padding, per Google's icon guideline) |
-| Localized screenshots (de) | `store/assets/screenshot-1…5-1280x800.png` (German UI): 1 lock screen, 2 settings, 3 toolbar popup, 4 download allow list, 5 lock screen in dark mode |
-| Global screenshots | the same five (there are no English ones yet; fine for an unlisted item) |
+| Global screenshots (English, default) | `store/assets/en/screenshot-1…5-1280x800.png` (English UI): 1 lock screen, 2 settings, 3 toolbar popup, 4 download allow list, 5 lock screen in dark mode |
+| Localized screenshots (de) | `store/assets/de/screenshot-1…5-1280x800.png`: the same five with the German UI |
 | Small promo tile 440×280 | `store/assets/promo-small-440x280.png` |
 | Marquee 1400×560 (optional) | `store/assets/promo-marquee-1400x560.png` |
 | Promo videos | leave empty |

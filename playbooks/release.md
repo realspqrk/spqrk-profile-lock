@@ -5,7 +5,7 @@ Use when shipping a new version of Profile Lock to the Chrome Web Store.
 2. `npm test` (must be all PASS) and `npm run test:policy`.
 3. If `icons/icon.svg` changed: `npm run icons`.
 4. `npm run pack` → `dist/profile-lock-<version>.zip`.
-5. Store screenshots (1280×800): `tests/e2e.mjs` writes them to `<scratch>/shots` (`lock-*`, `settings-*`).
+5. Store screenshots (1280×800), only if the UI changed: `node scripts/store-shots.mjs de` and `node scripts/store-shots.mjs en` → `store/assets/de/` and `store/assets/en/` (the same five per language, see `store/dashboard.md`). Look at all ten before uploading. Promo tiles: `node scripts/store-art.mjs`.
 6. Developer Dashboard (owner logs in; Chrome blocks extension automation there) → item → Package → Upload new package → Submit. Listing texts: `store/`.
 7. After approval: Brave updates force-installed copies on its own (hours). Check one PC: `brave://extensions` version.
 8. `git tag v<version>`; push only with the owner's go.

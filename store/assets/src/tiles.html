@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Profile Lock store art</title>
-<!-- Source for the Chrome Web Store tiles. Render: node scripts/store-art.mjs -->
+<!-- Source for the Chrome Web Store tiles (node scripts/store-art.mjs) and the popup screenshot (node scripts/store-shots.mjs <lang>) -->
 <style>
   :root { --o: #ca3f00; --o7: #a93300; --o9: #631a00; --ink: #182029; --mute: #4f5f72; --bg: #f2f5fa; }
   * { box-sizing: border-box; margin: 0; }
@@ -54,13 +54,20 @@
 <section class="art" id="popup">
   <div class="text">
     <div class="kicker"><img src="../../../extension/icons/icon.svg" alt="" width="22" height="22"> Profile Lock</div>
-    <h1>Sperren und Downloads freigeben, direkt aus der Symbolleiste</h1>
-    <p>Mit der PIN für einige Minuten freigeben, die Freigabe endet von selbst. Das Profil lässt sich mit einem Klick sperren (Alt+Umschalt+L).</p>
+    <div lang="de"><h1>Sperren und Downloads freigeben, direkt aus der Symbolleiste</h1>
+    <p>Mit der PIN für einige Minuten freigeben, die Freigabe endet von selbst. Das Profil lässt sich mit einem Klick sperren (Alt+Umschalt+L).</p></div>
+    <div lang="en"><h1>Lock and allow downloads, right from the toolbar</h1>
+    <p>Allow downloads for a few minutes with the PIN; the window ends on its own. Lock the profile with one click (Alt+Shift+L).</p></div>
   </div>
-  <img class="shot" src="popup.png" alt="">
+  <img class="shot" id="shot" alt="">
 </section>
 <script>
-  document.body.dataset.v = location.hash.slice(1) || 'promo';
+  // #promo, #marquee, #popup-de, #popup-en (the popup shot: popup-<lang>.png from scripts/store-shots.mjs)
+  const [v, lang = 'de'] = location.hash.slice(1).split('-');
+  document.body.dataset.v = v || 'promo';
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('#popup [lang]')) el.hidden = el.lang !== lang;
+  document.getElementById('shot').src = `popup-${lang}.png`;
   const ic = document.getElementById('icon').innerHTML;
   for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = ic;
 </script>

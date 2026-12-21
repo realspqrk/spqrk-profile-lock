@@ -113,7 +113,7 @@ async function main() {
   check('download window opens for 10 min', s.downloads.openUntil > Date.now() + 9 * 60e3);
   await shot(pop, 'popup-window-open', { width: 320, height: 420 });
   await shot(pop, 'popup-window-open', { width: 320, height: 420, dark: true });
-  // Sharp, unfocused, cropped to its content: the store screenshot (scripts/store-art.mjs).
+  // Sharp, unfocused, cropped to its content (store screenshots themselves: scripts/store-shots.mjs).
   const popH = await b.eval(pop, `(document.activeElement.blur(), Math.ceil(document.body.getBoundingClientRect().height))`);
   await shot(pop, 'store-popup', { width: 320, height: popH, scale: 2 });
   check('window open: download is saved', await download('file-window'));
