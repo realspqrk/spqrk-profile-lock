@@ -240,7 +240,7 @@ $('save').onclick = async () => {
   for (const id of Object.keys(FIELDS)) {
     if (now[id] === base[id]) continue;
     if (id === 'allowList' && !now.blockDownloads) continue; // a switched-off list is not saved
-    patch[id] = FIELDS[id] === 'checked' || TEXT.has(id) ? now[id] : Number(now[id]);
+    patch[id] = now[id]; // selects send their value string; the worker accepts only an exact choice
     patch.expect[id] = base[id];
     for (const dep of DEPENDS[id] || []) patch.expect[dep] = base[dep];
   }

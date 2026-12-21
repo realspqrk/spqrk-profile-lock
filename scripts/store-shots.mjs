@@ -52,7 +52,11 @@ try {
     $('blockDownloads').checked=true; $('blockDownloads').dispatchEvent(new Event('change'));
     $('windowAllowed').checked=true; $('windowAllowed').dispatchEvent(new Event('change')); $('windowMin').value='10';
     $('save').click(); await new Promise(r=>setTimeout(r,1500)) })()`);
-  await save(opt, 'screenshot-2-1280x800.png');
+  // No card cut off by the sticky save bar: scroll until the next card starts right behind it.
+  await save(opt, 'screenshot-2-1280x800.png', { prepare: `(()=>{const bar=document.querySelector('.settings-actions').getBoundingClientRect().top;
+    const cards=[...document.querySelectorAll('.settings-card')].filter((c)=>c.offsetParent);
+    const i=cards.findIndex((c)=>{const r=c.getBoundingClientRect();return r.top<bar&&r.bottom>bar;});
+    if(i>=0)window.scrollBy(0,cards[i+1]?cards[i+1].getBoundingClientRect().top-bar:cards[i].getBoundingClientRect().bottom-bar);})()` });
 
   // Toolbar popup with a download window just opened: sharp (2x), unfocused, cropped to its content.
   const pop = await b.open(ext('pages/popup.html'));

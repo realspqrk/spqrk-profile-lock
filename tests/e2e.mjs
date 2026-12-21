@@ -148,6 +148,12 @@ async function main() {
   check('idle: a patch without idleMin keeps "never"', (await msg(optId, { type: 'saveSettings', patch: { label: 'Katharina' } })).ok && (await status(optId)).lock.idleMin === 0);
   await setIdle('480');
   check('idle: 8 h saves', (await status(optId)).lock.idleMin === 480);
+  for (const bad of ['', '  ', false, [], null]) await msg(optId, { type: 'saveSettings', patch: { idleMin: bad } });
+  check('idle: empty or odd values never turn into "never"', (await status(optId)).lock.idleMin === 480);
+  // A wait for 8 h (the alarm after chrome.idle's 4 h) must not outlive a new idle time.
+  await b.eval(optId, `chrome.alarms.create('idle-long', { delayInMinutes: 240 })`);
+  await setIdle('0');
+  check('idle: a new idle time cancels a pending 8 h wait', !(await b.eval(optId, `chrome.alarms.get('idle-long').then((a) => !!a)`)));
   await setIdle('5');
   const idleTable = await b.eval(optId, `import('/lib/idle.js').then((m) => JSON.stringify([['idle', 5], ['idle', 240], ['idle', 480], ['idle', 0], ['locked', 0], ['active', 480]].map(([st, min]) => m.idleStep(st, min)).concat([5, 480, 0].map(m.detectionSecs))))`);
   check('idle: past 4 h an alarm waits the rest; "never" ignores idle, not the screen lock', idleTable === JSON.stringify([{ lock: true }, { lock: true }, { waitMin: 240 }, {}, { lock: true }, { clear: true }, 300, 14400, 14400]), idleTable);

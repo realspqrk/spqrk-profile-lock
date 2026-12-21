@@ -325,6 +325,13 @@ function notify(id, title, message) {
 }
 
 // ---------- inactivity ----------
+// A new idle time starts over: a wait scheduled for the old one ("idle-long") must not outlive it.
+async function applyIdleTime(cfg, before) {
+  chrome.idle.setDetectionInterval(detectionSecs(cfg.lock.idleMin));
+  if (cfg.lock.idleMin !== before) await chrome.alarms.clear('idle-long');
+}
+// The exact choice only: '', '  ' or false must not turn into 0 (= never).
+const choiceOf = (list, v) => list.find((c) => v === c || v === String(c));
 async function checkInactivity() {
   const cfg = await getCfg();
   const sess = await getSess();
@@ -347,7 +354,10 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'focus-check') return checkInactivity();
   // Still idle since chrome.idle reported it (an "active" in between cleared this alarm).
-  if (alarm.name === 'idle-long') return (await chrome.idle.queryState(IDLE_API_MAX_MIN * 60)) !== 'active' && lockNow();
+  if (alarm.name === 'idle-long') {
+    if ((await getCfg()).lock.idleMin > IDLE_API_MAX_MIN && (await chrome.idle.queryState(IDLE_API_MAX_MIN * 60)) !== 'active') await lockNow();
+    return;
+  }
   if (alarm.name !== 'dl-tick') return;
   await serial(async () => {
     const { dlUntil } = await getSess();
@@ -442,6 +452,7 @@ function saveSettings(p, sender, apply = null) {
     if (!settingsOpenFor(cfg, sender)) return { ok: false, error: 'settingsLocked' };
     if (await isLocked(cfg)) return { ok: false, error: 'locked' };
     const wasActive = lockActive(cfg);
+    const idleBefore = cfg.lock.idleMin;
     const hadGuard = !!guardKind(cfg);
     const guardBefore = guardRev(cfg);
     const mine = liveUntil(cfg, sender);
@@ -479,11 +490,12 @@ function saveSettings(p, sender, apply = null) {
     }
     if (p.removeAdminPin) cfg.adminPin = null;
     if (typeof p.lockEnabled === 'boolean') cfg.lock.enabled = p.lockEnabled;
-    // 0 is a choice (never): a missing or empty value must not turn into it.
-    if (p.idleMin != null && p.idleMin !== '' && IDLE_CHOICES.includes(Number(p.idleMin))) cfg.lock.idleMin = Number(p.idleMin);
+    const idle = choiceOf(IDLE_CHOICES, p.idleMin);
+    if (idle !== undefined) cfg.lock.idleMin = idle;
     if (typeof p.blockDownloads === 'boolean') cfg.downloads.block = p.blockDownloads;
     if (typeof p.windowAllowed === 'boolean') cfg.downloads.windowAllowed = p.windowAllowed;
-    if (WINDOW_CHOICES.includes(Number(p.windowMin))) cfg.downloads.windowMin = Number(p.windowMin);
+    const win = choiceOf(WINDOW_CHOICES, p.windowMin);
+    if (win !== undefined) cfg.downloads.windowMin = win;
     if (typeof p.allowList === 'string') {
       const parsed = parseList(p.allowList);
       if (parsed.badLine) return { ok: false, error: parsed.reason === 'full' ? 'allowListFull' : 'allowListLine', line: parsed.badLine };
@@ -505,7 +517,7 @@ function saveSettings(p, sender, apply = null) {
     }
     const active = lockActive(cfg);
     await setRedirectRule(active);
-    chrome.idle.setDetectionInterval(detectionSecs(cfg.lock.idleMin));
+    await applyIdleTime(cfg, idleBefore);
     if (active && !wasActive) { // the person who just turned it on stays in
       await setAllowRule(true);
       await chrome.storage.session.set({ unlocked: true });
@@ -578,6 +590,7 @@ function resetAll(sender) {
     await chrome.storage.session.set({ unlocked: false, dlUntil: 0, targets: {} });
     await setRedirectRule(false);
     await setAllowRule(false);
+    await applyIdleTime(await getCfg());
     await refreshBadge();
     return { ok: true, status: await status(sender) };
   });
@@ -588,7 +601,7 @@ async function init(reason) {
   const cfg = await getCfg();
   // Covering comes first and does not depend on the rule or badge succeeding.
   await Promise.allSettled([sweepIfLocked(), setRedirectRule(lockActive(cfg)), refreshBadge()]);
-  chrome.idle.setDetectionInterval(detectionSecs(cfg.lock.idleMin));
+  await applyIdleTime(cfg);
   // The setup script opens "options.html?setup=<name>" in each profile; when that profile
   // had not installed the extension yet, the tab shows an error. Load it again now.
   const setupUrl = chrome.runtime.getURL('pages/options.html?setup=');

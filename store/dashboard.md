@@ -71,7 +71,7 @@ No account or login needed. Profile Lock is off until set up.
 3. Press Alt+Shift+L (or the toolbar popup > "Lock profile now"): every tab shows the lock page; enter 1234 to unlock.
 4. Turn on "Block downloads" and "Allow temporary downloads", Save. Any download is now cancelled with a notification.
    In the toolbar popup, enter 1234 to allow downloads for 10 minutes.
-5. Optional: the admin-PIN field protects the settings; the allow list lets downloads from listed sites through.
+5. Optional: "Lock when the profile is not in use" offers 1 min to 8 h or Never; the admin-PIN field protects the settings; the allow list lets downloads from listed sites through.
 All data stays in chrome.storage on the device; nothing is sent anywhere.
 ```
 

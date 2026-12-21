@@ -3,6 +3,7 @@
 ## Playbooks
 - playbooks/brave-lockdown.md — install/remove/reset on a practice PC (policies + per-profile setup)
 - playbooks/release.md — build, test and upload a new version to the Chrome Web Store
+- playbooks/release-computer-use.md — an agent with computer use (Codex) fills the Web Store dashboard for a prepared release
 
 ## TOC
 - Browser automation
