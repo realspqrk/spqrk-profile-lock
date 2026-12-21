@@ -139,6 +139,19 @@ async function main() {
   check('allow list: host rule lets the host download', await download('filehost-1'));
   check('allow list: restore prefix rule', (await setAllow(`${SITE}/fileok\nexample.org`)) === '');
 
+  // --- idle choices: 1 min to 8 h and never (chrome.idle stops at 4 h: an alarm waits the rest) ---
+  const idleOpts = await b.eval(optId, `[...document.getElementById('idleMin').options].map((o) => o.value + '=' + o.text).join('|')`);
+  check('idle choices: 1 min to 8 h, then never', idleOpts === '1=1 min|2=2 min|5=5 min|10=10 min|15=15 min|30=30 min|60=1 h|120=2 h|240=4 h|480=8 h|0=Nie', idleOpts);
+  const setIdle = (v) => b.eval(optId, `(async()=>{const s=document.getElementById('idleMin');s.value='${v}';s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('save').click();await new Promise(r=>setTimeout(r,1200));return document.getElementById('msg').textContent})()`);
+  await setIdle('0');
+  check('idle: "never" saves as 0', (await status(optId)).lock.idleMin === 0);
+  check('idle: a patch without idleMin keeps "never"', (await msg(optId, { type: 'saveSettings', patch: { label: 'Katharina' } })).ok && (await status(optId)).lock.idleMin === 0);
+  await setIdle('480');
+  check('idle: 8 h saves', (await status(optId)).lock.idleMin === 480);
+  await setIdle('5');
+  const idleTable = await b.eval(optId, `import('/lib/idle.js').then((m) => JSON.stringify([['idle', 5], ['idle', 240], ['idle', 480], ['idle', 0], ['locked', 0], ['active', 480]].map(([st, min]) => m.idleStep(st, min)).concat([5, 480, 0].map(m.detectionSecs))))`);
+  check('idle: past 4 h an alarm waits the rest; "never" ignores idle, not the screen lock', idleTable === JSON.stringify([{ lock: true }, { lock: true }, { waitMin: 240 }, {}, { lock: true }, { clear: true }, 300, 14400, 14400]), idleTable);
+
   // --- settings guard ---
   await msg(optId, { type: 'closeSettings' });
   await b.send('Page.reload', {}, await b.attach(optId)).catch(() => {});
@@ -306,7 +319,7 @@ const SETUP_FILE = {
   defaults: { adminPin: '908172', blockDownloads: true },
   profiles: [
     { name: 'Praxis', label: 'Praxis', allowList: ['labor.example.at'] },
-    { name: 'Katharina', label: 'Katharina', lockEnabled: true, profilePin: '2468', idleMin: 10, windowAllowed: true, windowMin: 15, allowList: ['Labor.Example.at', 'https://portal.example.at/befunde/'] },
+    { name: 'Katharina', label: 'Katharina', lockEnabled: true, profilePin: '2468', idleMin: 480, windowAllowed: true, windowMin: 15, allowList: ['Labor.Example.at', 'https://portal.example.at/befunde/'] },
   ],
 };
 async function freshBrowser(udd, lang = 'de') {
@@ -357,8 +370,8 @@ async function setupFlow() {
   check('setup: cancel changes nothing', r.confirm && !(await status(opt)).lock.hasPin);
   r = await applyPick(opt, 'f:1');
   let s = await status(opt);
-  check('setup: the confirmation names the source and points at the profile menu', /„Katharina \(aus praxis\.json\)“ ersetzt sofort alle Einstellungen/.test(r.confirm) && /Brave-Profilmenü/.test(r.confirm), r.confirm);
-  check('setup: import applies every setting', s.label === 'Katharina' && s.lock.enabled && s.lock.hasPin && s.lock.idleMin === 10
+  check('setup: the confirmation names the source and points at the profile menu', /„Katharina \(aus praxis\.json\)“ ersetzt sofort alle Einstellungen/.test(r.confirm) && /Profilmenü des Browsers/.test(r.confirm), r.confirm);
+  check('setup: import applies every setting', s.label === 'Katharina' && s.lock.enabled && s.lock.hasPin && s.lock.idleMin === 480
     && s.adminPin && s.downloads.block && s.downloads.windowAllowed && s.downloads.windowMin === 15 && s.downloads.allow.join(' ') === 'labor.example.at https://portal.example.at/befunde/', JSON.stringify({ r, s }));
   check('setup: result shown in the card, not in the footer', /„Katharina \(aus praxis\.json\)“ übernommen/.test(r.msg) && !r.footer, JSON.stringify(r));
   check('setup: history names entry and file', /Zuletzt eingerichtet aus „Katharina“ in der Datei praxis\.json/.test(r.applied), r.applied);
@@ -534,7 +547,7 @@ async function setupFlow() {
   }
 }
 
-// The UI follows the browser's language (Brave takes it from Windows unless set otherwise):
+// The UI follows the browser's language (Brave takes it from the OS unless set otherwise):
 // German for any de-*, English for en and for every language without its own texts.
 async function langFlow() {
   for (const [lang, want, html] of [['en', 'Profile lock', 'en'], ['de-AT', 'Profilsperre', 'de'], ['fr', 'Profile lock', 'en']]) {

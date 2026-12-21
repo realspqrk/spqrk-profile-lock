@@ -3,7 +3,7 @@
     "message": "Profile Lock – PIN für Browser-Profile"
   },
   "extDesc": {
-    "message": "Schützt ein Browser-Profil mit PIN und sperrt Downloads an gemeinsam genutzten PCs. Sperrt beim Neustart, bei Inaktivität und mit der Windows-Sperre."
+    "message": "PIN-Sperre für Browser-Profile und Download-Sperre an geteilten Computern. Sperrt bei Neustart, Inaktivität und Bildschirmsperre."
   },
   "actionTitle": {
     "message": "Profile Lock"
@@ -135,7 +135,18 @@
     "message": "Sperren, wenn das Profil nicht benutzt wird"
   },
   "cardIdleDesc": {
-    "message": "Zählt die Zeit, in der dieses Profil nicht benutzt wird, auch wenn am PC weitergearbeitet wird. Sperrt außerdem mit der Windows-Bildschirmsperre und wenn das letzte Fenster des Profils geschlossen wird."
+    "message": "Zählt die Zeit, in der dieses Profil nicht benutzt wird, auch wenn am Computer weitergearbeitet wird. Sperrt außerdem mit der Bildschirmsperre des Computers und wenn das letzte Fenster des Profils geschlossen wird."
+  },
+  "hours": {
+    "message": "$H$ h",
+    "placeholders": {
+      "h": {
+        "content": "$1"
+      }
+    }
+  },
+  "idleNever": {
+    "message": "Nie"
   },
   "minutes": {
     "message": "$M$ min",
@@ -392,7 +403,7 @@
     "message": "Einrichtung"
   },
   "cardSetupDesc": {
-    "message": "Übernimmt alle Einstellungen und PINs dieses Brave-Profils auf einmal: aus einer Vorlage der Verwaltung (Einrichtungs-Skript) oder aus einer Datei. Wirkt sofort, ohne Speichern. Exportierte Dateien enthalten die PINs nicht im Klartext; trotzdem vertraulich behandeln."
+    "message": "Übernimmt alle Einstellungen und PINs dieses Browser-Profils auf einmal: aus einer Vorlage der Verwaltung (Einrichtungs-Skript) oder aus einer Datei. Wirkt sofort, ohne Speichern. Exportierte Dateien enthalten die PINs nicht im Klartext; trotzdem vertraulich behandeln."
   },
   "setupFromAdmin": {
     "message": "$NAME$ (Vorlage der Verwaltung)",
@@ -450,7 +461,7 @@
     "message": "Die Datei ist keine Profile-Lock-Einrichtung. Nichts wurde geladen."
   },
   "errExport": {
-    "message": "Export nicht möglich. Erneut versuchen; klappt es nicht, Brave neu starten."
+    "message": "Export nicht möglich. Erneut versuchen; klappt es nicht, den Browser neu starten."
   },
   "setupPickLabel": {
     "message": "Vorlage"
@@ -459,7 +470,7 @@
     "message": "Vorlage wählen …"
   },
   "setupConfirmText": {
-    "message": "„$SRC$“ ersetzt sofort alle Einstellungen und PINs dieses Brave-Profils. Vorher im Brave-Profilmenü (oben rechts) prüfen, ob dieses Fenster zum richtigen Profil gehört.",
+    "message": "„$SRC$“ ersetzt sofort alle Einstellungen und PINs dieses Browser-Profils. Vorher im Profilmenü des Browsers (oben rechts) prüfen, ob dieses Fenster zum richtigen Profil gehört.",
     "placeholders": {
       "SRC": {
         "content": "$1",
@@ -538,7 +549,7 @@
     }
   },
   "errSetupMissing": {
-    "message": "Die Vorlage „$NAME$“ ist nicht angekommen. In brave://policy „Richtlinien neu laden“ wählen, dann im Einrichtungs-Skript das Öffnen dieses Profils mit -Only wiederholen.",
+    "message": "Die Vorlage „$NAME$“ ist nicht angekommen. Auf der Richtlinien-Seite des Browsers (brave://policy oder chrome://policy) „Richtlinien neu laden“ wählen, dann im Einrichtungs-Skript das Öffnen dieses Profils mit -Only wiederholen.",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -547,7 +558,7 @@
     }
   },
   "setupFileLoadedOne": {
-    "message": "$FILE$ geladen. Mit „Übernehmen …“ auf dieses Brave-Profil anwenden.",
+    "message": "$FILE$ geladen. Mit „Übernehmen …“ auf dieses Browser-Profil anwenden.",
     "placeholders": {
       "FILE": {
         "content": "$1",
@@ -556,7 +567,7 @@
     }
   },
   "setupFileLoadedMany": {
-    "message": "$FILE$ geladen ($N$ Vorlagen). Die Vorlage für dieses Brave-Profil wählen.",
+    "message": "$FILE$ geladen ($N$ Vorlagen). Die Vorlage für dieses Browser-Profil wählen.",
     "placeholders": {
       "FILE": {
         "content": "$1",
@@ -686,7 +697,7 @@
     }
   },
   "setupFileLoadedPick": {
-    "message": "$FILE$ geladen. Um eine Vorlage aus dieser Datei statt der oben gewählten zu verwenden: erst „Abbrechen“, dann in der Auswahlliste die Vorlage für dieses Brave-Profil wählen und „Übernehmen …“.",
+    "message": "$FILE$ geladen. Um eine Vorlage aus dieser Datei statt der oben gewählten zu verwenden: erst „Abbrechen“, dann in der Auswahlliste die Vorlage für dieses Browser-Profil wählen und „Übernehmen …“.",
     "placeholders": {
       "FILE": {
         "content": "$1",
@@ -699,6 +710,9 @@
   },
   "legalLicense": {
     "message": "Kostenlose Open-Source-Software unter der MIT-Lizenz."
+  },
+  "legalSource": {
+    "message": "Quellcode, Fehlermeldungen und Versionen:"
   },
   "legalWarranty": {
     "message": "Ohne Gewähr, so wie sie ist; die Haftung ist ausgeschlossen, soweit das Gesetz das zulässt. Profile Lock schreckt Unbefugte ab, verschlüsselt aber keine Daten."

@@ -1,6 +1,6 @@
 # Chrome Web Store dashboard: fill sheet
 
-Item `kegbnhlcelkeemomidchbhmkfbajmanp` (Draft). One block per dashboard tab, in its order.
+Item `kegbnhlcelkeemomidchbhmkfbajmanp` (approved and live: https://chromewebstore.google.com/detail/kegbnhlcelkeemomidchbhmkfbajmanp). One block per dashboard tab, in its order.
 Claude in Chrome cannot open the dashboard (Chrome blocks all extensions there), so fill it by hand:
 copy the texts, drag the files from `store/assets/`.
 
@@ -11,7 +11,7 @@ copy the texts, drag the files from `store/assets/`.
 | Field | Value |
 |---|---|
 | Title / Summary | from the package (nothing to do) |
-| Description | the block under `Description:` in `store/listing-en.md`, up to (not including) `Category suggestion` |
+| Description | the block under `Description:` in `store/listing-en.md`, up to (not including) `Category suggestion`. It links the GitHub repo: paste it only once the repo is public |
 | Category | **Privacy & Security** (group "Make Chrome Yours") |
 | Language | English (the package also brings German) |
 

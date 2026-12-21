@@ -3,7 +3,7 @@
     "message": "Profile Lock – PIN for browser profiles"
   },
   "extDesc": {
-    "message": "Protects a browser profile with a PIN and blocks downloads on shared PCs. Locks on restart, when idle and when Windows locks."
+    "message": "Protects a browser profile with a PIN and blocks downloads on shared computers. Locks on restart, when idle and on screen lock."
   },
   "actionTitle": {
     "message": "Profile Lock"
@@ -135,7 +135,18 @@
     "message": "Lock when the profile is not in use"
   },
   "cardIdleDesc": {
-    "message": "Counts the time this profile is not in use, even while other work goes on at the PC. Also locks when Windows locks the screen and when the profile's last window closes."
+    "message": "Counts the time this profile is not in use, even while other work goes on at the computer. Also locks when the computer's screen locks and when the profile's last window closes."
+  },
+  "hours": {
+    "message": "$H$ h",
+    "placeholders": {
+      "h": {
+        "content": "$1"
+      }
+    }
+  },
+  "idleNever": {
+    "message": "Never"
   },
   "minutes": {
     "message": "$M$ min",
@@ -392,7 +403,7 @@
     "message": "Setup"
   },
   "cardSetupDesc": {
-    "message": "Takes all settings and PINs of this Brave profile at once: from a setup the administration provided (setup script) or from a file. Acts at once, without Save. Exported files do not hold the PINs in plain text; still keep them private."
+    "message": "Takes all settings and PINs of this browser profile at once: from a setup the administration provided (setup script) or from a file. Acts at once, without Save. Exported files do not hold the PINs in plain text; still keep them private."
   },
   "setupFromAdmin": {
     "message": "$NAME$ (administration setup)",
@@ -450,7 +461,7 @@
     "message": "This file is not a Profile Lock setup. Nothing was loaded."
   },
   "errExport": {
-    "message": "Export failed. Try again; if it keeps failing, restart Brave."
+    "message": "Export failed. Try again; if it keeps failing, restart the browser."
   },
   "setupPickLabel": {
     "message": "Setup"
@@ -459,7 +470,7 @@
     "message": "Choose a setup …"
   },
   "setupConfirmText": {
-    "message": "“$SRC$” replaces all settings and PINs of this Brave profile at once. First check in the Brave profile menu (top right) that this window belongs to the right profile.",
+    "message": "“$SRC$” replaces all settings and PINs of this browser profile at once. First check in the browser's profile menu (top right) that this window belongs to the right profile.",
     "placeholders": {
       "SRC": {
         "content": "$1",
@@ -538,7 +549,7 @@
     }
   },
   "errSetupMissing": {
-    "message": "The setup “$NAME$” has not arrived. In brave://policy use “Reload policies”, then repeat opening this profile with the setup script’s -Only.",
+    "message": "The setup “$NAME$” has not arrived. On the browser's policy page (brave://policy or chrome://policy) use “Reload policies”, then repeat opening this profile with the setup script’s -Only.",
     "placeholders": {
       "NAME": {
         "content": "$1",
@@ -547,7 +558,7 @@
     }
   },
   "setupFileLoadedOne": {
-    "message": "$FILE$ loaded. Use “Apply …” to apply it to this Brave profile.",
+    "message": "$FILE$ loaded. Use “Apply …” to apply it to this browser profile.",
     "placeholders": {
       "FILE": {
         "content": "$1",
@@ -556,7 +567,7 @@
     }
   },
   "setupFileLoadedMany": {
-    "message": "$FILE$ loaded ($N$ setups). Choose the setup for this Brave profile.",
+    "message": "$FILE$ loaded ($N$ setups). Choose the setup for this browser profile.",
     "placeholders": {
       "FILE": {
         "content": "$1",
@@ -686,7 +697,7 @@
     }
   },
   "setupFileLoadedPick": {
-    "message": "$FILE$ loaded. To use a setup from this file instead of the one selected above: first “Cancel”, then choose the setup for this Brave profile in the list and “Apply …”.",
+    "message": "$FILE$ loaded. To use a setup from this file instead of the one selected above: first “Cancel”, then choose the setup for this browser profile in the list and “Apply …”.",
     "placeholders": {
       "FILE": {
         "content": "$1",
@@ -699,6 +710,9 @@
   },
   "legalLicense": {
     "message": "Free, open-source software under the MIT license."
+  },
+  "legalSource": {
+    "message": "Source code, issues and releases:"
   },
   "legalWarranty": {
     "message": "Provided as is, without warranty; liability is excluded as far as the law allows. Profile Lock deters unauthorised use but does not encrypt any data."

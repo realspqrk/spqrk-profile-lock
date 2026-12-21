@@ -4,7 +4,8 @@ import { IDLE_CHOICES as IDLE, WINDOW_CHOICES as WINDOW, readSetupFile } from '.
 
 localize();
 const $ = (id) => document.getElementById(id);
-const fill = (sel, values) => sel.replaceChildren(...values.map((v) => new Option(t('minutes', [String(v)]), String(v))));
+const duration = (m) => (m === 0 ? t('idleNever') : m >= 60 ? t('hours', [String(m / 60)]) : t('minutes', [String(m)]));
+const fill = (sel, values) => sel.replaceChildren(...values.map((v) => new Option(duration(v), String(v))));
 fill($('idleMin'), IDLE);
 fill($('windowMin'), WINDOW);
 $('legalVersion').textContent = 'v' + chrome.runtime.getManifest().version;

@@ -12,5 +12,5 @@ export function localize(root = document) {
 }
 export const send = (msg) => chrome.runtime.sendMessage(msg);
 export function fmtTime(ts) {
-  return new Date(ts).toLocaleTimeString(uiLang(), { hour: '2-digit', minute: '2-digit' });
+  return new Date(ts).toLocaleTimeString(uiLang(), { hour: 'numeric', minute: '2-digit' });
 }

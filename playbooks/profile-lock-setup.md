@@ -1,9 +1,9 @@
-Use when setting up Profile Lock on a practice PC from one setup file (all profiles, PINs, download exceptions), typically driven by an AI agent on site.
+Use when setting up Profile Lock with Brave on a shared Windows PC from one setup file (all profiles, PINs, download exceptions), typically driven by an AI agent on site. On macOS or Linux, or with Chrome: force-install by policy as in [the README](../README.md#force-install-by-policy) and import the same setup file on each profile's settings page ("Fallback without the policy", below the steps).
 
 # Profile Lock setup (whole PC, one file)
 
 ## Before the visit
-- [ ] Profile Lock published on the Chrome Web Store (unlisted is fine) in a version with "Einrichtung" (1.0.0 or later); its **32-letter store ID**.
+- [ ] Store ID of Profile Lock: `kegbnhlcelkeemomidchbhmkfbajmanp` ([Chrome Web Store](https://chromewebstore.google.com/detail/kegbnhlcelkeemomidchbhmkfbajmanp); already in `scripts/setup.example.json`).
 - [ ] Agreed with the practice: who gets which profile PIN, the admin PIN (only the admin knows it), lock times, download rules (which sites must always work, who may open a temporary download window).
 - [ ] **Profiles that already have Profile Lock PINs:** each needs its current PINs during the visit (profile PIN if it is locked, then the admin PIN, or the profile PIN where there is no admin PIN). Make sure whoever holds them is there or has told you. A forgotten PIN means `brave-lockdown.md` → Forgotten PIN, which resets Profile Lock in **every** profile of the PC: decide that before you start, not halfway through.
 
@@ -16,7 +16,7 @@ Use when setting up Profile Lock on a practice PC from one setup file (all profi
 - [ ] `scripts/` copied to the PC (`profile-lock-setup.ps1`, `brave-lockdown.ps1`). If PowerShell refuses to run them: `powershell -ExecutionPolicy Bypass -File .\profile-lock-setup.ps1 …` (or `Unblock-File .\*.ps1`).
 
 ## Steps
-1. **Write the setup file** (start from `scripts/setup.example.json`; reference below; replace the placeholder ID). Save it as UTF-8 (UTF-16 from PowerShell's `Out-File` works too, in the script and in the settings page). It holds plain PINs: keep it on this PC only, outside shared or synced folders.
+1. **Write the setup file** (start from `scripts/setup.example.json`, which already has the store ID; reference below). Save it as UTF-8 (UTF-16 from PowerShell's `Out-File` works too, in the script and in the settings page). It holds plain PINs: keep it on this PC only, outside shared or synced folders.
 2. **Check** (elevated PowerShell, writes nothing):
    `.\profile-lock-setup.ps1 -Install -SetupFile .\praxis.json -DryRun`
    The script stops on the first problem and names it (field, profile, entry number; never a PIN). The plan shows the Windows user and Brave data folder (must be the practice user's), one row per setup with its Brave profile folder, lock, whether each PIN is set, downloads, exceptions, and the profiles without a setup from this file. Fix the file until the plan is right.
@@ -60,7 +60,7 @@ Fallback without the policy (or for a single profile): settings page → Verwalt
 ```json
 {
   "format": "spqrk-profile-lock-setup",
-  "extensionId": "PASTE-THE-32-LETTER-STORE-ID-HERE",
+  "extensionId": "kegbnhlcelkeemomidchbhmkfbajmanp",
   "browser": { "blockDangerousDownloads": true, "allowNewProfiles": false, "keepBraveExtras": false },
   "defaults": { "adminPin": "908172", "blockDownloads": true },
   "profiles": [
@@ -77,7 +77,7 @@ Fallback without the policy (or for a single profile): settings page → Verwalt
 | `label` | Name on the lock screen (≤ 40 chars) | "" |
 | `lockEnabled` | PIN lock on (needs `profilePin`) | false |
 | `profilePin` | 4–12 digits 0–9 (as text: `"2468"`), or an exported PIN record | none |
-| `idleMin` | Lock after 1, 2, 5, 10, 15, 30 or 60 min unused | 5 |
+| `idleMin` | Lock after 1, 2, 5, 10, 15, 30, 60, 120, 240 or 480 min unused, or `0` for never (no idle lock; screen lock, last window closed and browser restart still lock) | 5 |
 | `adminPin` | 4–12 digits; guards the settings | none |
 | `blockDownloads` | Cancel downloads (needs `adminPin` or `profilePin`) | false |
 | `windowAllowed` / `windowMin` | Temporary download window, opened with the profile PIN; **without a profile PIN, with the admin PIN** (so whoever opens it needs the admin PIN: decide whether that is wanted). 5, 10, 15, 30 or 60 min | false / 10 |

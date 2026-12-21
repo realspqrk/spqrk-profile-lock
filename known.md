@@ -16,6 +16,9 @@
 **brave, profile, session** — Brave keeps a profile loaded while other profiles run: `storage.session` survives "close window, reopen profile". Lock on `windows.onRemoved` when no window is left.
 **webstore, automation** — Chrome refuses extension scripting on chrome.google.com/webstore (incl. the developer dashboard): Claude in Chrome cannot read or click there.
 **brave, lang, ui-language** — `--lang=de` sets `chrome.i18n.getUILanguage()` for tests.
+**chrome.idle, idle, 4h** — Chromium caps `chrome.idle` detection at 4 h (`idle_api.cc` kMaxThreshold); longer idle times wait the rest with an alarm (`extension/lib/idle.js`).
+**webstore, manifest, description** — Store limits per locale: name ≤ 75, `extDesc` ≤ 132 characters; `npm run pack` refuses longer ones.
+**store-shots, lock, file** — A locked profile covers `file://` pages too: render composites (tiles.html) before locking (`scripts/store-shots.mjs`).
 
 ## Packaging
 **tar, git-bash, windows** — Git Bash's GNU tar reads `D:` as a remote host; use `%SystemRoot%\System32\tar.exe -a` (bsdtar) for zips.

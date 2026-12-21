@@ -31,8 +31,8 @@ $good = @'
   "defaults": { "adminPin": "908172", "blockDownloads": true },
   "profiles": [
     { "name": "Katharina", "label": "Katharina \u00d6", "lockEnabled": true, "profilePin": "2468", "idleMin": 5, "windowAllowed": true, "windowMin": 10, "allowList": ["Labor.Example.at", "https://portal.example.at/befunde/"] },
-    { "name": "Praxis", "label": "Praxis", "allowList": ["labor.example.at"] },
-    { "name": "Empfang", "braveProfile": "Profile 4", "label": "Empfang", "blockDownloads": false, "adminPin": null }
+    { "name": "Praxis", "label": "Praxis", "lockEnabled": true, "profilePin": "3579", "idleMin": 480, "allowList": ["labor.example.at"] },
+    { "name": "Empfang", "braveProfile": "Profile 4", "label": "Empfang", "lockEnabled": true, "profilePin": "8080", "idleMin": 0, "blockDownloads": false, "adminPin": null }
   ],
   "unmanagedProfiles": ["Gerhard"]
 }
@@ -44,6 +44,7 @@ try {
   Check 'dry run writes nothing' (-not (Test-Path $root))
   Check 'plan shows user, data folder and every setup with its folder' ($out -match 'Windows user: ' -and $out -match [regex]::Escape($ud) -and $out -match 'Katharina \(Profile 2\)' -and $out -match 'Profile 4 \(Profile 4\)')
   Check 'plan shows PINs as set/-, never the PIN' ($out -match 'set' -and $out -notmatch '2468|908172')
+  Check 'plan shows idle times in min, h and "no idle lock"' ($out -match 'on, 5 min' -and $out -match 'on, 8 h' -and $out -match 'on, no idle lock')
   Check 'plan names the profile without a setup' ($out -match "No setup from this file .*: 'Gerhard' \(Default\)")
 
   Run -Install -SetupFile $f | Out-Null
@@ -52,10 +53,11 @@ try {
   Check 'no plain PIN in the policy' ($raw -notmatch '"2468"|"908172"')
   $pj = Join-Path $tmp 'policy.json'
   [IO.File]::WriteAllText($pj, $raw)
-  $r = & node $check $pj 'Katharina=2468,908172' 'Praxis=,908172' 'Empfang=,' | ConvertFrom-Json
+  $r = & node $check $pj 'Katharina=2468,908172' 'Praxis=3579,908172' 'Empfang=8080,' | ConvertFrom-Json
   Check 'extension accepts every stored setup' ($r.Katharina.ok -and $r.Praxis.ok -and $r.Empfang.ok) ($r | ConvertTo-Json -Compress)
   Check 'PIN records verify with their PINs' ($r.Katharina.profilePinOk -and $r.Katharina.adminPinOk -and $r.Praxis.profilePinOk -and $r.Praxis.adminPinOk -and $r.Empfang.adminPinOk)
   Check 'defaults apply, a profile overrides them ("adminPin": null = none)' ($r.Praxis.block -eq $true -and $r.Empfang.block -eq $false -and $r.Empfang.adminPinOk)
+  Check 'idle times 8 h and never pass the extension' ($r.Praxis.idleMin -eq 480 -and $r.Empfang.idleMin -eq 0 -and $r.Katharina.idleMin -eq 5)
   Check 'allow list as the extension stores it' (($r.Katharina.allowList -join ' ') -eq 'labor.example.at https://portal.example.at/befunde/')
 
   # Open: only where the extension is installed; the rest is opened plainly and reported.

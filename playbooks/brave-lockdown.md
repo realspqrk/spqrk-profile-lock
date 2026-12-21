@@ -2,7 +2,7 @@ Use when installing Profile Lock on a shared Windows PC, removing it, or resetti
 
 # Brave lockdown (practice PC)
 
-Prereqs: Brave installed per machine; Profile Lock published (unlisted) on the Chrome Web Store; its 32-char ID. Admin PowerShell. Script: `scripts/brave-lockdown.ps1` (copy it to the PC; ASCII, PS 5.1).
+Prereqs: Brave installed per machine; Profile Lock's Chrome Web Store ID `kegbnhlcelkeemomidchbhmkfbajmanp` (the `<ID>` below). Admin PowerShell. Script: `scripts/brave-lockdown.ps1` (copy it to the PC; ASCII, PS 5.1).
 
 ## Install
 1. Close Brave completely (all windows, tray icon).

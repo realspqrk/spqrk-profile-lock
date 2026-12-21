@@ -3,7 +3,7 @@
   "name": "__MSG_extName__",
   "short_name": "Profile Lock",
   "description": "__MSG_extDesc__",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "default_locale": "en",
   "author": "SPQRK",
   "homepage_url": "https://spqrk.at",

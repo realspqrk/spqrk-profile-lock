@@ -10,7 +10,7 @@ const all = JSON.parse(readFileSync(process.argv[2], 'utf8').replace(/^\uFEFF/, 
 const out = {};
 for (const [name, spec] of Object.entries(all)) {
   const c = checkSetup(spec);
-  out[name] = { ok: c.ok, field: c.field, profilePin: null, adminPin: null, allowList: c.setup?.allowList, block: c.setup?.blockDownloads };
+  out[name] = { ok: c.ok, field: c.field, profilePin: null, adminPin: null, allowList: c.setup?.allowList, block: c.setup?.blockDownloads, idleMin: c.setup?.idleMin };
   for (const k of ['profilePin', 'adminPin']) if (c.ok && c.setup[k]?.record) out[name][k] = c.setup[k].record;
 }
 for (const arg of process.argv.slice(3)) {

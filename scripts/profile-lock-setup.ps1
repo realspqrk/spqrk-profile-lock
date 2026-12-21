@@ -61,7 +61,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Format = 'spqrk-profile-lock-setup'
-$IdleChoices = 1, 2, 5, 10, 15, 30, 60
+$IdleChoices = 1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 0  # minutes; 0 = never (extension/lib/idle.js)
 $WindowChoices = 5, 10, 15, 30, 60
 $Keys = 'label', 'lockEnabled', 'idleMin', 'profilePin', 'adminPin', 'blockDownloads', 'windowAllowed', 'windowMin', 'allowList'
 $TopKeys = 'format', 'extensionId', 'browser', 'defaults', 'profiles', 'unmanagedProfiles', 'comment'
@@ -411,7 +411,7 @@ function Show-Plan($Plan, $Skipped) {
     $s = $Plan.Setups[$_.Name]
     [pscustomobject]@{
       Setup = $_.Name; 'Brave profile' = "$($_.BraveProfile) ($($_.Dir))"; Label = $s.label
-      Lock = $(if ($s.lockEnabled) { "on, $($s.idleMin) min" } else { 'off' })
+      Lock = $(if (-not $s.lockEnabled) { 'off' } elseif ($s.idleMin -eq 0) { 'on, no idle lock' } elseif ($s.idleMin -ge 60) { "on, $($s.idleMin / 60) h" } else { "on, $($s.idleMin) min" })
       'Profile PIN' = $(if ($s.Contains('profilePin')) { 'set' } else { '-' }); 'Admin PIN' = $(if ($s.Contains('adminPin')) { 'set' } else { '-' })
       Downloads = $(if (-not $s.blockDownloads) { 'allowed' } elseif ($s.windowAllowed) { "blocked, window $($s.windowMin) min" } else { 'blocked' })
       Exceptions = $(if ($s.allowList.Count) { $s.allowList -join ' ' } else { '-' })

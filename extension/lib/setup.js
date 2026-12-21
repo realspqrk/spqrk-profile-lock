@@ -10,8 +10,9 @@
 
 import { PIN_RE } from './pin.js';
 import { parseList } from './allowlist.js';
+import { IDLE_CHOICES } from './idle.js';
 
-export const IDLE_CHOICES = [1, 2, 5, 10, 15, 30, 60];
+export { IDLE_CHOICES };
 export const WINDOW_CHOICES = [5, 10, 15, 30, 60];
 export const FILE_FORMAT = 'spqrk-profile-lock-setup';
 const SETUP_DEFAULTS = { label: '', lockEnabled: false, idleMin: 5, blockDownloads: false, windowAllowed: false, windowMin: 10, allowList: [] };

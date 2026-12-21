@@ -1,7 +1,7 @@
 {
   "format": "spqrk-profile-lock-setup",
-  "comment": "Example. Replace extensionId, names, PINs and sites; every Brave profile of the PC must be in profiles or unmanagedProfiles.",
-  "extensionId": "PASTE-THE-32-LETTER-STORE-ID-HERE",
+  "comment": "Example. extensionId is the Chrome Web Store ID of Profile Lock. Replace names, PINs and sites; every Brave profile of the PC must be in profiles or unmanagedProfiles.",
+  "extensionId": "kegbnhlcelkeemomidchbhmkfbajmanp",
   "browser": { "blockDangerousDownloads": true, "allowNewProfiles": false, "keepBraveExtras": false },
   "defaults": { "adminPin": "908172", "blockDownloads": true, "allowList": ["labor.example.at"] },
   "profiles": [

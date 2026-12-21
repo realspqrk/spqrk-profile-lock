@@ -22,8 +22,9 @@
 // settings page that entered the PIN and ends when that page closes or reloads, on lock,
 // on the explicit button, or after 10 minutes.
 //
-// Inactivity: machine idle (chrome.idle), Windows screen lock, and time since this
-// profile last had focus (another profile in use counts as inactivity here).
+// Inactivity: machine idle (chrome.idle), the OS screen lock, and time since this
+// profile last had focus (another profile in use counts as inactivity here). Idle time
+// "never" (0) keeps only the screen lock; past 4 h an alarm waits the rest (lib/idle.js).
 //
 // Every state change runs through one queue, so a lock can never be overtaken by a slower
 // unlock that started earlier.
@@ -31,6 +32,7 @@
 import { PIN_RE, makePin, checkPin } from './lib/pin.js';
 import { parseList, matches as allowListed, hostsOf } from './lib/allowlist.js';
 import { IDLE_CHOICES, WINDOW_CHOICES, FILE_FORMAT, checkSetup, exportSetup } from './lib/setup.js';
+import { IDLE_API_MAX_MIN, detectionSecs, idleStep } from './lib/idle.js';
 
 const RULE_REDIRECT = 1;
 const RULE_ALLOW = 2;
@@ -328,7 +330,7 @@ async function checkInactivity() {
   const sess = await getSess();
   const settingsOpen = [...settingsGrants.values()].some((g) => g.until > Date.now());
   const grantOpen = (lockActive(cfg) && sess.unlocked) || sess.dlUntil > Date.now() || settingsOpen;
-  if (grantOpen && sess.blurredAt && Date.now() - sess.blurredAt >= cfg.lock.idleMin * 60 * 1000) await lockNow();
+  if (grantOpen && cfg.lock.idleMin && sess.blurredAt && Date.now() - sess.blurredAt >= cfg.lock.idleMin * 60 * 1000) await lockNow();
 }
 chrome.windows.onFocusChanged.addListener(async (windowId) => {
   if (windowId === chrome.windows.WINDOW_ID_NONE) {
@@ -344,6 +346,8 @@ chrome.windows.onFocusChanged.addListener(async (windowId) => {
 });
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'focus-check') return checkInactivity();
+  // Still idle since chrome.idle reported it (an "active" in between cleared this alarm).
+  if (alarm.name === 'idle-long') return (await chrome.idle.queryState(IDLE_API_MAX_MIN * 60)) !== 'active' && lockNow();
   if (alarm.name !== 'dl-tick') return;
   await serial(async () => {
     const { dlUntil } = await getSess();
@@ -475,7 +479,8 @@ function saveSettings(p, sender, apply = null) {
     }
     if (p.removeAdminPin) cfg.adminPin = null;
     if (typeof p.lockEnabled === 'boolean') cfg.lock.enabled = p.lockEnabled;
-    if (IDLE_CHOICES.includes(Number(p.idleMin))) cfg.lock.idleMin = Number(p.idleMin);
+    // 0 is a choice (never): a missing or empty value must not turn into it.
+    if (p.idleMin != null && p.idleMin !== '' && IDLE_CHOICES.includes(Number(p.idleMin))) cfg.lock.idleMin = Number(p.idleMin);
     if (typeof p.blockDownloads === 'boolean') cfg.downloads.block = p.blockDownloads;
     if (typeof p.windowAllowed === 'boolean') cfg.downloads.windowAllowed = p.windowAllowed;
     if (WINDOW_CHOICES.includes(Number(p.windowMin))) cfg.downloads.windowMin = Number(p.windowMin);
@@ -500,7 +505,7 @@ function saveSettings(p, sender, apply = null) {
     }
     const active = lockActive(cfg);
     await setRedirectRule(active);
-    chrome.idle.setDetectionInterval(cfg.lock.idleMin * 60);
+    chrome.idle.setDetectionInterval(detectionSecs(cfg.lock.idleMin));
     if (active && !wasActive) { // the person who just turned it on stays in
       await setAllowRule(true);
       await chrome.storage.session.set({ unlocked: true });
@@ -583,7 +588,7 @@ async function init(reason) {
   const cfg = await getCfg();
   // Covering comes first and does not depend on the rule or badge succeeding.
   await Promise.allSettled([sweepIfLocked(), setRedirectRule(lockActive(cfg)), refreshBadge()]);
-  chrome.idle.setDetectionInterval(cfg.lock.idleMin * 60);
+  chrome.idle.setDetectionInterval(detectionSecs(cfg.lock.idleMin));
   // The setup script opens "options.html?setup=<name>" in each profile; when that profile
   // had not installed the extension yet, the tab shows an error. Load it again now.
   const setupUrl = chrome.runtime.getURL('pages/options.html?setup=');
@@ -613,7 +618,12 @@ chrome.tabs.onRemoved.addListener((tabId) => editTargets((targets) => (tabId in 
 chrome.windows.onRemoved.addListener(async () => {
   if ((await chrome.windows.getAll()).length === 0) await lockNow();
 });
-chrome.idle.onStateChanged.addListener((state) => { if (state !== 'active') lockNow(); });
+chrome.idle.onStateChanged.addListener(async (state) => {
+  const step = idleStep(state, (await getCfg()).lock.idleMin);
+  if (step.clear) await chrome.alarms.clear('idle-long');
+  else if (step.lock) await lockNow();
+  else if (step.waitMin) await chrome.alarms.create('idle-long', { delayInMinutes: step.waitMin });
+});
 chrome.commands.onCommand.addListener((cmd) => { if (cmd === 'lock-now') lockNow(); });
 
 /** The lock page hands over the address a DNR redirect passed in its fragment. */

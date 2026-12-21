@@ -1,6 +1,6 @@
 {
   "name": "spqrk-profile-lock",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Profile Lock: PIN lock and download guard for Brave/Chromium profiles on shared PCs (MV3 extension).",
   "type": "module",
